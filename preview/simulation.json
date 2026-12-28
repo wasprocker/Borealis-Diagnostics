@@ -1,7 +1,7 @@
 {
   "scope": "ARM instructions, simulated HMI/CE and in-memory gateway. No vehicle or firmware.",
   "version": "0.2.1",
-  "package_sha256": "656227de6949d54656530dd9495ad5160924b92aa093e4e00d12030190fa843f",
+  "package_sha256": "f68dcb708a5860323d9004c15a9a9e4dfb61131844b607dff454c69c8af61056",
   "runs": [
     {
       "model": "3.0",
@@ -123,7 +123,7 @@
           "events": 15
         }
       },
-      "simulated_calls": 5409
+      "simulated_calls": 5403
     },
     {
       "model": "3.2",
@@ -245,7 +245,7 @@
           "events": 15
         }
       },
-      "simulated_calls": 5409
+      "simulated_calls": 5403
     }
   ]
 }
