@@ -57,6 +57,7 @@ class Gateway:
         self.ms=0
         self.delay=0
         self.waited=False
+        self.backpressure=False
 
     def clock(self,p,t):
         if self.mode!='deadline': return (p.unit.ticks()+self.delay)&0xffffffff
@@ -73,20 +74,29 @@ class Gateway:
         assert self.open and arm.address(p,p.arg(1))==('198.18.32.1',13400)
         self.attempts+=1
         if self.mode=='blocked': return arm.sock_fail(p,10013)
+        if self.mode=='immediate': return 0
         return arm.sock_fail(p,10035)
 
     def select(self,p,t):
         assert self.open and p.u32(p.arg(2)+4)==41
+        if self.mode=='tcp_timeout': return 0
+        if self.mode in ('tcp_refused','tcp_unknown'):
+            p.w32(p.arg(2),0)
+            return 1
         p.w32(p.arg(3),0)
         return 1
 
     def option(self,p,t):
         assert p.arg(0)==41 and p.arg(2)==0x1007
-        p.w32(p.arg(3),0)
+        p.w32(p.arg(3),10061 if self.mode=='tcp_refused' else 0)
         return 0
 
     def send(self,p,t):
         assert self.open and p.arg(0)==41
+        if self.mode=='send_error': return arm.sock_fail(p,10054)
+        if self.mode=='fragmented' and self.tx and not self.backpressure:
+            self.backpressure=True
+            return arm.sock_fail(p,10035)
         count=min(p.arg(2),7 if self.mode=='fragmented' else 64)
         self.tx+=bytes(p.uc.mem_read(p.arg(1),count))
         if len(self.tx)<8: return count
@@ -119,6 +129,10 @@ class Gateway:
             self.rx+=frame(0x8001,b'\x00\x01'+TESTER+b'\x59\x02\xff')
             return
         if self.mode=='disconnect': return
+        if self.mode=='read_error': return
+        if self.mode=='oversize':
+            self.rx+=struct.pack('>BBHI',2,253,0x8001,2041)
+            return
         if self.mode=='route_nack':
             self.rx+=frame(0x8003,sender+b'\x06')
             return
@@ -133,6 +147,14 @@ class Gateway:
             response=bytes([0x7f,data[4],0x31])
         elif self.mode=='many' and i==0:
             response=b'\x59\x02\xff'+b''.join(bytes([3,j,0,9]) for j in range(1,34))
+        elif self.mode=='priority' and i==0:
+            # 33 history records, three incomplete-only tests, warning and failure last.
+            response=b'\x59\x02\xff'+b''.join(bytes([3,j,0,32]) for j in range(1,34))
+            response+=bytes.fromhex('04100010 04400040 04500050 05010009 05020088')
+        elif self.mode=='untested' and i<6:
+            response=bytes.fromhex('5902ff 04100010 04400040 04500050')
+        elif self.mode=='range' and i in (6,7,9):
+            response=b'\x62'+data[5:]+(b'\x7f\xff' if i==9 else b'\xff\xff')
         elif self.mode=='bad_status':
             response=b'\x59\x02\x01\x03\x01\x00\x08'
         elif i<6:
@@ -144,6 +166,7 @@ class Gateway:
     def receive(self,p,t):
         assert self.open and p.arg(0)==41
         if self.mode=='disconnect' and self.queries: return 0
+        if self.mode=='read_error' and self.queries: return arm.sock_fail(p,10054)
         if not self.rx: return arm.sock_fail(p,10035)
         if self.mode=='pending' and self.rx.startswith(b'\x02\xfd\x80\x01') and len(self.queries)==1:
             # Simulate successive waits just before each P2 / P2* deadline.
@@ -221,6 +244,10 @@ def run(cpu,tmp,exe,gateway):
             ('stop_active',9,0,2,2),('hide_active',9,0,2,2),('deadline',6,12,12,12),
             ('no_readings',4,0,14,15),('bad_status',8,0,1,0),('many',4,0,14,46),
             ('pending',4,0,14,15),
+            ('tcp_timeout',6,0,0,0),('tcp_refused',5,10061,0,0),('tcp_unknown',5,-2,0,0),
+            ('read_error',5,10054,1,0),('send_error',5,10054,0,0),('oversize',8,0,1,0),
+            ('immediate',4,0,14,15),('range',4,0,14,15),('untested',4,0,14,14),
+            ('priority',4,0,14,46),
             ('hidden',9,0,0,0),('partial',4,0,14,15),('fragmented',4,0,14,15)]:
         gateway.reset(mode)
         attempts=gateway.attempts
@@ -234,7 +261,7 @@ def run(cpu,tmp,exe,gateway):
             else: layout(2)
             unit.run(0.55)
         unit.run(38,until=lambda:prop.get('phase',0)>=4 and thread.inside=='exec')
-        assert prop.get('phase')==phase and prop['detail']==detail,(mode,prop,unit.log[-5:])
+        assert prop.get('phase')==phase and ctypes.c_int32(prop['detail']).value==detail,(mode,prop,unit.log[-5:])
         assert len(gateway.queries)==queries and gateway.attempts==attempts+1,(mode,gateway.queries)
         assert gateway.closed==gateway.attempts and not gateway.open
         actual=[]
@@ -243,7 +270,7 @@ def run(cpu,tmp,exe,gateway):
             fields[key]=val
             if key=='serial': actual.append((fields['slotIndex'],fields['kind'],fields['payload'],fields['flags']))
         assert len(actual)==events,(mode,actual)
-        if mode in ('success','fragmented','partial','pending','many','no_readings'):
+        if phase==4:
             expected=[(0,1,0x030100,9)]+[(i,2,int(i==0),0) for i in range(6)]
             expected += [(i+6,5,int(row[2],16),0) for i,row in enumerate(VALUES)]
             if mode=='partial':
@@ -253,10 +280,17 @@ def run(cpu,tmp,exe,gateway):
                 expected=[(0,1,0x030000+(j<<8),9) for j in range(1,33)]+[(0,2,33,0)]+expected[2:]
             if mode=='no_readings':
                 expected[7:]=[(i,3,49,0) for i in range(6,14)]
+            if mode=='priority':
+                first=[(0,1,0x050200,0x88),(0,1,0x050100,9)]
+                expected=first+[(0,1,0x030000+(j<<8),32) for j in range(1,31)]+[(0,2,35,3)]+expected[2:]
+            if mode=='untested':
+                expected=[(j,2,0,3) for j in range(6)]+expected[7:]
+            if mode=='range':
+                for j in (6,7,9): expected[j+1]=(j,5,32767 if j==9 else 65535,0)
             assert actual==expected,(mode,actual)
         if mode=='pending': assert gateway.delay==10600
         if mode=='deadline': assert 30000<=gateway.ms<30500
-        if mode=='fragmented': assert gateway.alive
+        if mode=='fragmented': assert gateway.alive and gateway.backpressure
         if mode in ('hidden','hide_active'): layout(4)
         proc.check_all()
         cases[mode]=dict(phase=phase,detail=detail,queries=queries,events=events)

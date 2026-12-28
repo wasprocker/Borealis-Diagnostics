@@ -25,6 +25,12 @@ Item {
     property int done: 0
     property int total: 0
     property int samples: 0
+    property int notRun: 0
+    property int step: 0
+    property bool previous: false
+    property bool truncated: total>listed
+    property string stageNote: D.note(phase,detail,done,samples,step,progress)
+    property string summary: !canScan?"Waiting for Sensus":(phase===4 && incomplete)?"Partial results":(phase===4 && truncated)?"Code list limited":(phase===4 && notRun)?"Tests incomplete":D.message(phase,detail)
     property bool confirm: false
     property bool busy: phase>0 && phase<4
     property bool canScan: nativeReady===1 && (layoutState===3 || layoutState===4)
@@ -43,7 +49,9 @@ Item {
     ListModel { id: values }
     ListModel { id: codes }
     function resetData() {
-        done=0; total=0; samples=0; stamp=""
+        done=0; total=0; samples=0; stamp=""; notRun=0; previous=false
+        scroll.cancelFlick(); scroll.contentY=0
+        faults.cancelFlick(); faults.positionViewAtBeginning()
         codes.clear()
         for(var i=0;i<6;i++) {
             if(i<modules.count) modules.set(i,{result:"Unread",tone:0})
@@ -57,22 +65,26 @@ Item {
     Component.onCompleted: resetData()
     onLayoutStateChanged: {
         confirm=false
-        if(layoutState!==3 && layoutState!==4 && busy) cancelAsked()
+        if(layoutState!==3 && layoutState!==4) {
+            if(busy) cancelAsked()
+            if(phase>=4) previous=true
+        }
     }
     onPhaseChanged: {
-        if(phase>=4) stamp=Qt.formatTime(new Date(),"hh:mm:ss")
+        if(phase>0 && phase<4) step=phase
+        if(phase>=4) stamp=Qt.formatDateTime(new Date(),"dd MMM  hh:mm")
     }
     onSerialChanged: {
         var i=slotIndex, val, tone
         if(i<0 || i>=14) return
         if(kind===1 && i<6) {
-            codes.append({src:D.modules[i],code:D.hex(payload,6),info:D.status(flags)})
+            codes.append({src:D.modules[i],code:D.hex(payload,6),info:D.status(flags),raw:D.hex(flags,2)})
             return
         }
         if(kind===2 && i<6) {
-            done++; total+=payload
-            val=payload===0?"0 codes":payload+" code"+(payload===1?"":"s")
-            tone=payload?2:1
+            done++; total+=payload; notRun+=flags
+            val=D.memoryResult(payload,flags)
+            tone=payload || flags?2:1
         } else if(kind===5 && i>=6) {
             var reading=D.convert(i-6,payload)
             if(reading!==null) samples++
@@ -88,7 +100,10 @@ Item {
         if(!canScan || busy || !confirm) return
         confirm=false; resetData(); scanAsked()
     }
-    onTabChanged: scroll.contentY=0
+    onTabChanged: {
+        scroll.cancelFlick(); scroll.contentY=0
+        faults.cancelFlick(); faults.positionViewAtBeginning()
+    }
     Rectangle {
         id: panel
         x: safeX; y: safeY+banner
@@ -103,7 +118,7 @@ Item {
             Column {
                 width: panel.width-(layoutState===3?355:275)
                 Text { color: ink; font.pixelSize: 26; font.bold: true; text: "Pontus Diagnostics" }
-                Text { color: dim; font.pixelSize: 17; text: "IHU 3.0    /    READ ONLY" }
+                Text { color: previous?amber:dim; font.pixelSize: 17; text: previous?"PREVIOUS SCAN    /    READ ONLY":"IHU 3.0    /    READ ONLY" }
             }
             Rectangle {
                 visible: layoutState===3; width: 68; height: 56; radius: 8
@@ -124,14 +139,14 @@ Item {
             id: stateBox
             x: 18; y: 78; width: parent.width-36; height: panel.small?76:114
             color: "#132635"; radius: 10
-            Rectangle { width: 5; height: parent.height; radius: 2; color: incomplete || !canScan?amber:mint }
-            Text { x: 18; y: panel.small?7:19; width: parent.width-145
+            Rectangle { width: 5; height: parent.height; radius: 2; color: incomplete || !canScan || total || notRun?amber:mint }
+            Text { x: 18; y: panel.small?7:19; width: parent.width-215
                 font.pixelSize: panel.small?23:28; font.bold: true; color: ink; elide: Text.ElideRight
-                text: !canScan?"Waiting for Sensus":(phase===4 && incomplete)?"Partial results":D.message(phase,detail) }
+                text: unit.summary }
             Text { anchors.right: parent.right; anchors.rightMargin: 16; y: panel.small?11:24
                 color: dim; font.pixelSize: 19; text: busy?(progress<0?"":(progress+1)+" / 14"):stamp }
             Text { x: 18; y: panel.small?40:65; width: parent.width-30; elide: Text.ElideRight
-                color: dim; font.pixelSize: panel.small?18:21; text: canScan?D.note(phase,detail,done,samples):"Scanning needs an active Sensus view." }
+                color: dim; font.pixelSize: panel.small?18:21; text: canScan?unit.stageNote:"Scanning needs an active Sensus view." }
             Rectangle { anchors.bottom: parent.bottom; height: 3; color: mint; visible: busy; width: parent.width*(progress+1)/14 }
         }
         Row {
@@ -150,6 +165,7 @@ Item {
         }
         Flickable {
             id: scroll
+            visible: tab!==1
             x: 18; y: tabs.y+62; width: parent.width-36; height: parent.height-y-6
             clip: true; contentWidth: width; contentHeight: body.height
             boundsBehavior: Flickable.StopAtBounds
@@ -166,20 +182,6 @@ Item {
                             Text { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
                                 font.pixelSize: 21; color: tone===2?amber:tone===1?mint:dim; text: phase===3 && progress===index?"Reading...":result }
                             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#223747" }
-                        }
-                    }
-                }
-                Column {
-                    visible: tab===1; width: parent.width; spacing: 10
-                    Text { width: parent.width; color: dim; font.pixelSize: 20; wrapMode: Text.Wrap
-                        text: total>listed?"Showing "+listed+" of "+total+" codes. Limit of 32 per module.":total>0?"Raw UDS codes and status flags.":done===6?"No codes returned by the six modules read.":done===0?"No fault memories read yet.":"No codes returned so far. Some modules remain unread."
- }
-                    Repeater {
-                        model: codes
-                        Rectangle {
-                            width: body.width; height: 82; color: "#172733"; radius: 8
-                            Text { x: 14; y: 8; color: amber; font.pixelSize: 24; font.bold: true; text: src+"   "+code }
-                            Text { x: 14; y: 43; color: ink; font.pixelSize: 19; text: info }
                         }
                     }
                 }
@@ -202,11 +204,34 @@ Item {
                 Column {
                     visible: tab===3; width: parent.width; spacing: 15
                     Text { height: 4; text: "" }
-                    Text { font.pixelSize: 24; color: ink; text: "Head unit    /    Pontus Diagnostics 0.2.1" }
+                    Text { font.pixelSize: 24; color: ink; text: "Head unit    /    Pontus Diagnostics 0.3.0" }
                     Text { font.pixelSize: 21; color: dim; text: "Uptime    "+(uptime<0?"Unknown":uptime+" min")+"       HDD3 free    "+(freeMB<0?"Unknown":freeMB+" MB") }
                     Text { width: parent.width; font.pixelSize: 20; color: dim; wrapMode: Text.Wrap
                         text: "DoIP   /   198.18.32.1   /   TCP 13400\nAccess from this head unit is unverified. A failed connection says nothing about the health of the car.\n\nNRC means a module refused a request. Unread means no valid result. No data leaves the car." }
                 }
+            }
+        }
+        ListView {
+            id: faults
+            objectName: "faultList"
+            visible: tab===1
+            x: scroll.x; y: scroll.y; width: scroll.width; height: scroll.height
+            clip: true; spacing: 8; model: codes
+            boundsBehavior: Flickable.StopAtBounds
+            header: Item {
+                width: faults.width; height: legend.height+16
+                Text {
+                    id: legend; width: parent.width; y: 4; color: dim; font.pixelSize: 19; wrapMode: Text.Wrap
+                    text: (truncated?"Showing "+listed+" of "+total+" codes. Limit of 32 per module.":total>0?"UDS codes and test status.":done===0?"No fault memories read yet.":"No fault flags returned. Read "+done+" of 6 modules.")+
+                        (notRun?"  "+notRun+" incomplete test"+(notRun===1?"":"s")+" excluded.":"")
+                }
+            }
+            delegate: Rectangle {
+                objectName: "faultCard"
+                width: faults.width; height: infoLine.height+58; color: "#172733"; radius: 8
+                Text { x: 14; y: 8; color: amber; font.pixelSize: 24; font.bold: true; text: src+"   "+code }
+                Text { anchors.right: parent.right; anchors.rightMargin: 14; y: 12; color: dim; font.pixelSize: 19; text: "Status 0x"+raw }
+                Text { id: infoLine; x: 14; y: 43; width: parent.width-28; wrapMode: Text.Wrap; color: ink; font.pixelSize: 19; text: info }
             }
         }
         Rectangle {

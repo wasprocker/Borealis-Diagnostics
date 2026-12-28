@@ -2,6 +2,12 @@
 #include <cstdio>
 #include "protocol.h"
 int main() {
+    for(int s=1;s<=255;s++) {
+        assert((priorityOf((Octet)s)==NOT_RUN)==((s&0xAF)==0));
+    }
+    assert(priorityOf(0x80)<priorityOf(1));
+    assert(priorityOf(0x09)<priorityOf(0x08));
+    assert(priorityOf(0x02)<priorityOf(0x20));
     Octet b[MAX_FRAME]={};
     int v=0;
     assert(request(-3,b)==0 && request(COUNT,b)==0);

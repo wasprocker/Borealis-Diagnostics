@@ -36,6 +36,10 @@ class Reader : public QObject {
         prop("detail",detail); prop("phase",state);
     }
     void failSocket() { finish(5,WSAGetLastError()); }
+    void ioError() {
+        int err=WSAGetLastError();
+        if(err!=10035) finish(5,err);
+    }
     void queue(int what) {
         length=request(what,tx); sent=received=0; needed=8;
     }
@@ -61,12 +65,18 @@ class Reader : public QObject {
             else advance();
             break;
         case Rejected: post(4,value); finish(10,value); break;
-        case Codes:
-            for(int j=0;j<value && j<32;j++) {
-                const Octet *d=rx+15+4*j;
-                post(1,(word(d)<<8)|d[2],d[3]);
+        case Codes: {
+            int count=0;
+            // Bounded passes over the validated frame, no dynamic allocation.
+            for(int rank=0;rank<NOT_RUN;rank++) {
+                for(int j=0;j<value;j++) {
+                    const Octet *d=rx+15+4*j;
+                    if(priorityOf(d[3])!=rank) continue;
+                    if(++count<=DISPLAY_LIMIT) post(1,(word(d)<<8)|d[2],d[3]);
+                }
             }
-            post(2,value); advance(); break;
+            post(2,count,value-count); advance(); break;
+        }
         case Reading: post(5,value); advance(); break;
         }
     }
@@ -84,21 +94,21 @@ protected:
             if(!n) return;
             int err=0,len=sizeof(err);
             if(getsockopt(sock,0xffff,0x1007,(char*)&err,&len)) { failSocket(); return; }
-            if(ex.fd_count || err || !wr.fd_count) { finish(5,err); return; }
+            if(ex.fd_count || err || !wr.fd_count) { finish(5,err?err:-2); return; }
             opening=false; since=now; prop("phase",2);
         }
         if(now-last<gap) return;
         if(sent<length) {
             int n=send(sock,(const char*)tx+sent,length-sent,0);
-            if(n<0 && WSAGetLastError()==10035) return;
-            if(n<=0) { failSocket(); return; }
+            if(n<0) { ioError(); return; }
+            if(!n) { finish(5,0); return; }
             sent+=n; return;
         }
         // Drain short reads without letting one socket monopolize the GUI.
         for(int i=0;i<16;i++) {
             int n=recv(sock,(char*)rx+received,needed-received,0);
-            if(n<0 && WSAGetLastError()==10035) return;
-            if(n<=0) { finish(5,n<0?WSAGetLastError():0); return; }
+            if(n<0) { ioError(); return; }
+            if(!n) { finish(5,0); return; }
             received+=n;
             if(received<needed) continue;
             if(needed==8) {
@@ -137,7 +147,10 @@ public:
         Octet *ip=(Octet*)&addr.sin_addr;
         ip[0]=198; ip[1]=18; ip[2]=32; ip[3]=1;
         opening=connect(sock,&addr,sizeof(addr))!=0;
-        if(opening && WSAGetLastError()!=10035) { failSocket(); return; }
+        if(opening) {
+            int err=WSAGetLastError();
+            if(err!=10035) { finish(5,err); return; }
+        }
         if(!opening) prop("phase",2);
         index=-1; queue(index); since=began=last=GetTickCount(); gap=0; limit=3500;
         clockId=startTimer(50,Qt::CoarseTimer);

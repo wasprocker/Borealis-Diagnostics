@@ -3,7 +3,7 @@ import os, json
 os.environ['QT_QPA_PLATFORM']='offscreen'
 os.environ['QT_QUICK_BACKEND']='software'
 from pathlib import Path
-from PyQt5.QtCore import QUrl, Qt, QPoint, QMetaObject, qInstallMessageHandler
+from PyQt5.QtCore import QUrl, Qt, QPoint, QMetaObject, QObject, qInstallMessageHandler
 from PyQt5.QtGui import QGuiApplication
 from PyQt5.QtQuick import QQuickView
 from PyQt5.QtTest import QTest
@@ -97,20 +97,63 @@ assert root.property('confirm')
 p('layoutState',2)
 assert not root.property('confirm')
 layout(4)
+faults=root.findChild(QObject,'faultList')
+assert faults is not None
+def cards():
+    return [child for child in faults.property('contentItem').childItems() if child.objectName()=='faultCard']
+stages={'tcp_timeout':'TCP connection','timeout':'Gateway routing','security':'UDS NRC 0x33',
+        'denied':'Routing reply 0x04','route_nack':'DoIP NACK 0x06','read_error':'ECM',
+        'send_error':'Gateway routing','tcp_refused':'10061','oversize':'ECM','deadline':'9843'}
 for key in traces:
     QMetaObject.invokeMethod(root,'resetData')
     replay(key)
     counts=(root.property('done'),root.property('samples'))
-    complete=key in ('success','fragmented','pending','many')
+    complete=key in ('success','fragmented','pending','many','immediate','untested','priority')
     expected={'partial':(5,7),'no_readings':(6,0),'stop_active':(1,0),
-              'hide_active':(1,0),'deadline':(6,5)}
+              'hide_active':(1,0),'deadline':(6,5),'range':(6,5)}
     assert counts==((6,8) if complete else expected.get(key,(0,0))),(key,counts)
     assert root.property('incomplete')== (not complete),key
+    if key in stages:
+        assert stages[key] in root.property('stageNote'),(key,root.property('stageNote'))
+    if key=='untested':
+        assert root.property('total')==0 and root.property('notRun')==18 and root.property('listed')==0
+        assert root.property('summary')=='Tests incomplete'
+        click(95,228)
+        snapshot('untested')
+    if key=='priority':
+        assert root.property('total')==35 and root.property('listed')==32 and root.property('notRun')==3
+        assert root.property('truncated') and root.property('summary')=='Code list limited'
+        click(269,228)
+        assert 0<len(cards())<32,len(cards())
+        snapshot('priority')
+        QMetaObject.invokeMethod(faults,'positionViewAtEnd')
+        QTest.qWait(120)
+        assert faults.property('contentY')>1000
     if key=='many':
         assert root.property('total')==33 and root.property('listed')==32
     if key=='no_readings':
         click(448,228)
         snapshot('partial')
+# A real rescan must clear the prior result, even if the next connection fails immediately.
+click(269,228)
+assert root.property('total')==1
+p('layoutState',2)
+layout(4)
+assert root.property('previous')
+click(670,40)
+click(207,510)
+assert root.property('total')==1 and root.property('previous')
+click(670,40)
+click(535,510)
+assert not root.property('previous') and not root.property('stamp')
+replay('tcp_refused')
+assert all(root.property(k)==0 for k in ('done','total','notRun','listed','samples'))
+assert faults.property('count')==0
+snapshot('refused')
+click(670,40)
+click(535,510)
+replay('success')
+assert root.property('done')==6 and root.property('samples')==8 and root.property('listed')==1
 QTest.qWait(50)
 assert not warnings, warnings
 print('QML tabs, status handling, compact layout and confirmation passed.')

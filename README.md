@@ -17,7 +17,9 @@ Only use while parked. Opening the tile reads local uptime and HDD3 free space. 
 ## What to expect
 
 - The app makes one normal TCP connection to the proposed built-in DoIP endpoint. Direct diagnostics from the IHU to the VCM have **not** been established. A refused, blocked or timed-out connection is a useful test outcome. Record the displayed phase and numeric error. No alternate routes, firewall changes, discovery scans, or authentication attempts.
-- If routing is accepted, the app requests DTCs from engine, transmission, central electronics, driver display, climate and brake modules. It shows raw three-byte UDS identifiers with status bits. Up to 32 entries are displayed per module with the total count retained. Manufacturer-specific meanings are not inferred.
+- If routing is accepted, the app requests DTCs from engine, transmission, central electronics, driver display, climate and brake modules. It shows raw three-byte UDS identifiers and [status flags](https://uds.readthedocs.io/en/latest/pages/knowledge_base/dtc.html). Records that only say a test has not completed (0x10, 0x40 or 0x50) are counted separately. Incomplete tests do not establish that a module is healthy.
+- **Faults** shows up to 32 codes per module, with the full count retained. Warning requests and failed tests come first within each module, ahead of history. An older code may still be listed after the latest test passed. The app does not infer a manufacturer-specific diagnosis or severity.
+- The status bar identifies connection, gateway routing or the specific query where a scan stopped. Returning from a hidden view marks previous results. Cancelling the parking prompt preserves them. Confirming a new scan clears them even if the new connection fails.
 - Eight single readings cover starter and auxiliary voltage, battery charge and current, transmission oil temperature, boost air temperature, cabin temperature and distance since service. Support varies. Conversion rules are experimental.
 - Unread means unknown. A zero applies only to a successful response for that module. A negative response is marked NRC. No fault clearing, configuration, programming, routines, security access, VIN requests, report uploads or stored vehicle logs.
 - Remove via Homebrew's Installed tab. The app does not register a startup service.
@@ -40,7 +42,9 @@ python screen.py
 
 [ARM results](preview/simulation.json) | [Modules](preview/modules.png) | [Faults](preview/faults.png) | [Readings](preview/readings.png) | [Partial results](preview/partial.png) | [Compact view](preview/compact.png)
 
-The tests cover cancellation before and during a scan, connection and protocol errors, repeated pending replies, fragmented input, missing readings, and 33 codes in one module. The 30-second limit uses a simulated clock. An amber result means some requests did not produce usable data. A completed scan does not imply a healthy vehicle.
+[Prioritized codes](preview/priority.png) | [Incomplete tests](preview/untested.png) | [Connection refused](preview/refused.png)
+
+Tests cover cancellation, connection and protocol errors, repeated pending replies, fragmented I/O, missing readings, incomplete tests, several dozen records per module and recovery after a failed scan. The 30-second limit uses a simulated clock. Amber flags codes, incomplete results or unavailable diagnostics. A completed scan does not imply a healthy vehicle.
 
 Each screenshot uses simulated data. The simulator executes the packaged ARM binary with SPAppstore's Unicorn framework. Windows CE, Qt calls, the HMI and the diagnostic gateway are simulated. No live sockets, firmware or user data are needed. The 3.0 profile uses Cortex-A9. The 3.2 profile uses Cortex-A15 as an additional compatibility check only. The package targets 3.0.
 

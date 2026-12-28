@@ -10,6 +10,17 @@ static const Query plan[] = {
     {0x1801,0xD903,2}, {0x1A01,0x4090,2}
 };
 enum { MODULES=6, COUNT=sizeof(plan)/sizeof(plan[0]), MAX_FRAME=2048 };
+// Status bits 4 and 6 alone mean that a test has not completed.
+// Keep warning and failed records ahead of historical records within each ECU.
+enum { DISPLAY_LIMIT=32, NOT_RUN=5 };
+inline int priorityOf(Octet status) {
+    if(status&0x80) return 0;
+    if(status&0x01) return 1;
+    if(status&0x06) return 2;
+    if(status&0x08) return 3;
+    if(status&0x20) return 4;
+    return NOT_RUN;
+}
 enum Result { Invalid, WaitMore, Pending, Alive, RouteOK, Denied, Negative, Codes, Reading, Rejected };
 inline unsigned word(const Octet *p) { return (p[0]<<8)|p[1]; }
 inline void put(Octet *p,unsigned v) { p[0]=(Octet)(v>>8); p[1]=(Octet)v; }
