@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "name": "Borealis Diagnostics",
+  "discoverable": false,
+  "apps": [
+    {
+      "id": "0x000000B7",
+      "name": "Borealis",
+      "version": "0.1.1",
+      "versionCode": 101,
+      "summary": "Experimental read-only diagnostics. Parked use only. Built-in gateway access unverified.",
+      "author": "wasprocker",
+      "url": "packages/0x000000B7-0.1.1.zip",
+      "size": 52985,
+      "sha256": "808f127edd0c4f415cdbadf1bb6c91a6d9591f190e2154335d475860319edbe5",
+      "ihu": [
+        "3.0"
+      ]
+    }
+  ]
+}
