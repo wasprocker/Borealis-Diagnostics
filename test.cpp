@@ -42,7 +42,8 @@ int main() {
         assert(b[12]==(i<6?0x19:0x22) && word(b+13)==(unsigned)(i<6?0x02ff:ids[i-6]));
         put(b+8,targets[i]);put(b+10,0xE80);
         b[12]+=0x40;
-        int n=15+plan[i].bytes;
+        const int recordLengths[]={2,2,1,2,1,2,6,2};
+        int n=15+(i<6?0:recordLengths[i-6]);
         put(b+6,n-8);
         if(i<6) {
             assert(parse(i,b,n,v)==Codes && !v);
@@ -54,7 +55,13 @@ int main() {
             put(b+6,10); assert(parse(i,b,18,v)==Invalid);
         } else {
             b[15]=1; b[16]=52;
-            assert(parse(i,b,n,v)==Reading && v==(n==17?308:1));
+            int expected=(i==8 || i==10 || i==11)?1:308;
+            assert(parse(i,b,n,v)==Reading && v==expected);
+            for(int k=15;k<n;k++) {
+                put(b+6,k-8); assert(parse(i,b,k,v)==Invalid);
+            }
+            put(b+6,n-7); assert(parse(i,b,n+1,v)==Invalid);
+            put(b+6,n-8);
             b[14]^=1; assert(parse(i,b,n,v)==Invalid);
         }
         put(b+6,7); b[12]=0x7f;b[13]=i<6?0x19:0x22;b[14]=0x78;

@@ -204,7 +204,7 @@ Item {
                 Column {
                     visible: tab===3; width: parent.width; spacing: 15
                     Text { height: 4; text: "" }
-                    Text { font.pixelSize: 24; color: ink; text: "Head unit    /    Pontus Diagnostics 0.3.1" }
+                    Text { font.pixelSize: 24; color: ink; text: "Head unit    /    Pontus Diagnostics 0.3.2" }
                     Text { font.pixelSize: 21; color: dim; text: "Uptime    "+(uptime<0?"Unknown":uptime+" min")+"       HDD3 free    "+(freeMB<0?"Unknown":freeMB+" MB") }
                     Text { width: parent.width; font.pixelSize: 20; color: dim; wrapMode: Text.Wrap
                         text: "DoIP   /   198.18.32.1   /   TCP 13400\nAccess from this head unit is unverified. A failed connection says nothing about the health of the car.\n\nNRC means a module refused a request. Unread means no valid result. No data leaves the car." }

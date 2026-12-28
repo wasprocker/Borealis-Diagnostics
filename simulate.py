@@ -33,6 +33,9 @@ VALUES = [('1a01','40cd','0134'),('1a01','4028','02f1'),('1a01','417e','7e'),
           ('1632','da3b','003c'),('1630','0341','62'),('1a11','9843','65'),
           ('1801','d903','20f0'),('1a01','4090','2000')]
 EXPECTED = [bytes.fromhex(m+'1902ff') for m in MODULES]+[bytes.fromhex(m+'22'+did) for m,did,_ in VALUES]
+# Extra response bytes seen for climate and service records on the 2017 V90.
+# Vary them independently of the displayed field, including on fragmented reads.
+TAIL = {11:b'\xa7',12:b'\x11\x22\x33\x44'}
 
 def frame(kind,payload):
     return struct.pack('>BBHI',2,253,kind,len(payload))+payload
@@ -161,6 +164,11 @@ class Gateway:
             response=b'\x59\x02\xff'+(b'\x03\x01\x00\x09' if i==0 else b'')
         else:
             response=b'\x62'+data[5:]+bytes.fromhex(VALUES[i-6][2])
+            tail=TAIL.get(i,b'')
+            if self.mode=='fragmented': tail=bytes(len(tail))
+            if self.mode=='short_cabin' and i==11: tail=b''
+            if self.mode=='short_service' and i==12: tail=tail[:-1]
+            response+=tail
         self.rx+=frame(0x8001,sender+response)
 
     def receive(self,p,t):
@@ -248,6 +256,7 @@ def run(cpu,tmp,exe,gateway):
             ('read_error',5,10054,1,0),('send_error',5,10054,0,0),('oversize',8,0,1,0),
             ('immediate',4,0,14,15),('range',4,0,14,15),('untested',4,0,14,14),
             ('priority',4,0,14,46),
+            ('short_cabin',8,0,12,12),('short_service',8,0,13,13),
             ('hidden',9,0,0,0),('partial',4,0,14,15),('fragmented',4,0,14,15)]:
         gateway.reset(mode)
         attempts=gateway.attempts

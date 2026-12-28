@@ -106,14 +106,16 @@ def legend_text():
     return next(t.property('text') for t in header.childItems() if t.objectName()=='faultLegend')
 stages={'tcp_timeout':'TCP connection','timeout':'Gateway routing','security':'UDS NRC 0x33',
         'denied':'Routing reply 0x04','route_nack':'DoIP NACK 0x06','read_error':'ECM',
-        'send_error':'Gateway routing','tcp_refused':'10061','oversize':'ECM','deadline':'9843'}
+        'send_error':'Gateway routing','tcp_refused':'10061','oversize':'ECM','deadline':'9843',
+        'short_cabin':'9843','short_service':'D903'}
 for key in traces:
     QMetaObject.invokeMethod(root,'resetData')
     replay(key)
     counts=(root.property('done'),root.property('samples'))
     complete=key in ('success','fragmented','pending','many','immediate','untested','priority')
     expected={'partial':(5,7),'no_readings':(6,0),'stop_active':(1,0),
-              'hide_active':(1,0),'deadline':(6,5),'range':(6,5)}
+              'hide_active':(1,0),'deadline':(6,5),'range':(6,5),
+              'short_cabin':(6,5),'short_service':(6,6)}
     assert counts==((6,8) if complete else expected.get(key,(0,0))),(key,counts)
     assert root.property('incomplete')== (not complete),key
     if key in stages:

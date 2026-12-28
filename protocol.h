@@ -1,13 +1,14 @@
 // The only requests the application can send. No raw-command interface.
 #pragma once
 typedef unsigned char Octet;
-struct Query { unsigned short module, did; int bytes; };
+// The leading field can be shorter than the full UDS data record.
+struct Query { unsigned short module, did; int bytes, recordBytes; };
 static const Query plan[] = {
-    {0x1630,0,0}, {0x1632,0,0}, {0x1A01,0,0},
-    {0x1801,0,0}, {0x1A11,0,0}, {0x1631,0,0},
-    {0x1A01,0x40CD,2}, {0x1A01,0x4028,2}, {0x1A01,0x417E,1},
-    {0x1632,0xDA3B,2}, {0x1630,0x0341,1}, {0x1A11,0x9843,1},
-    {0x1801,0xD903,2}, {0x1A01,0x4090,2}
+    {0x1630,0,0,0}, {0x1632,0,0,0}, {0x1A01,0,0,0},
+    {0x1801,0,0,0}, {0x1A11,0,0,0}, {0x1631,0,0,0},
+    {0x1A01,0x40CD,2,2}, {0x1A01,0x4028,2,2}, {0x1A01,0x417E,1,1},
+    {0x1632,0xDA3B,2,2}, {0x1630,0x0341,1,1}, {0x1A11,0x9843,1,2},
+    {0x1801,0xD903,2,6}, {0x1A01,0x4090,2,2}
 };
 enum { MODULES=6, COUNT=sizeof(plan)/sizeof(plan[0]), MAX_FRAME=2048 };
 // Status bits 4 and 6 alone mean that a test has not completed.
@@ -67,7 +68,7 @@ inline Result parse(int i,const Octet *p,int n,int &value) {
             if(!p[k] || (p[k] & ~p[2])) return Invalid;
         value=(n-3)/4; return Codes;
     }
-    if(p[0]!=0x62 || word(p+1)!=q.did || n!=3+q.bytes) return Invalid;
+    if(p[0]!=0x62 || word(p+1)!=q.did || n!=3+q.recordBytes) return Invalid;
     value=q.bytes==2 ? word(p+3) : p[3];
     return Reading;
 }
