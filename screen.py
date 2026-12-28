@@ -24,9 +24,17 @@ def click(x,y):
     QTest.mouseClick(w,Qt.LeftButton,Qt.NoModifier,QPoint(x,y))
     QTest.qWait(60)
 def snapshot(name):
-    image=w.grabWindow()
+    grab=root.grabToImage()
+    assert grab is not None
+    for _ in range(100):
+        QTest.qWait(20)
+        if not grab.image().isNull(): break
+    image=grab.image()
     assert not image.isNull()
-    assert image.copy(0,0,748,856).save('build/'+name+'.png')
+    assert image.pixelColor(10,189 if name=="compact" else 10).alpha() == 255
+    offset = 179 if name=="compact" else 0
+    assert image.pixelColor(10,10+offset) != image.pixelColor(25,95+offset)
+    assert image.copy(0,0,748,576 if name=='compact' else 856).save('build/'+name+'.png')
 click(670,40)
 assert root.property('confirm')
 click(207,510)
@@ -49,12 +57,17 @@ for i,name in enumerate(['modules','faults','readings','system']):
 p('layoutState',3)
 p('safeHeight',576)
 p('touchY',179)
+QMetaObject.invokeMethod(root,'resetData')
+assert root.property('total')==0 and root.property('done')==0
 p('detail',10013)
 p('phase',5)
 click(95,365)
 assert root.property('tab')==0
+snapshot('compact')
 click(665,221)
 assert root.property('confirm')
 p('layoutState',2)
 assert not root.property('confirm')
 print('QML tabs, status handling, compact layout and confirmation passed.')
+
+
