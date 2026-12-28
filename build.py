@@ -70,6 +70,18 @@ def compile_tile():
         subprocess.check_call(tc.cxx+tc.cflags+tc.cxxflags+['-I',str(view),'-I',str(ihu),'-Wall','-c',str(src),'-o',obj])
         objects.append(obj)
     exe=tc.link(cfg['ViewProcess'],objects,['coredll','ws2','qt'])
+    # Compare every imported function against the 3.0 and 3.2 firmware list.
+    sys.path.insert(0,str(vendor/'tests'))
+    import names
+    dlls,_=names.known()
+    imports=toolchain.pe_info(exe)[1]
+    missing=[(d,n) for d,ns in imports.items() for n in ns if n not in dlls.get(d.lower(),set())]
+    late=(view/'qt.imports').read_text().split('@late IVIExtension.dll')[1].splitlines()
+    late=[n.strip() for n in late if n.startswith('?')]
+    late.append('?registerAppDescriptions@QIVIBuiltInSystemUI@@QAAXVQString@@00W4SliderType@1@III_N@Z')
+    missing += [('IVIExtension.dll',n) for n in late if n not in dlls['iviextension.dll']]
+    assert imports and not missing, missing
+    print('IHU 3.0 verified imports:',sum(map(len,imports.values()))+len(late))
     shutil.copyfile(exe,pkg/cfg['ViewProcess'])
 
 def publish_folder():

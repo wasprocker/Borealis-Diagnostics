@@ -41,9 +41,15 @@ Item {
     ListModel { id: codes }
     function resetData() {
         done=0; total=0; samples=0; stamp=""
-        modules.clear(); values.clear(); codes.clear()
-        for(var i=0;i<6;i++) modules.append({result:"Unread",tone:0})
-        for(var j=0;j<8;j++) values.append({result:"Unread",tone:0})
+        codes.clear()
+        for(var i=0;i<6;i++) {
+            if(i<modules.count) modules.set(i,{result:"Unread",tone:0})
+            else modules.append({result:"Unread",tone:0})
+        }
+        for(var j=0;j<8;j++) {
+            if(j<values.count) values.set(j,{result:"Unread",tone:0})
+            else values.append({result:"Unread",tone:0})
+        }
     }
     Component.onCompleted: resetData()
     onLayoutStateChanged: {
@@ -193,7 +199,7 @@ Item {
                 Column {
                     visible: tab===3; width: parent.width; spacing: 15
                     Text { height: 4; text: "" }
-                    Text { font.pixelSize: 24; color: ink; text: "Head unit    /    Borealis 0.1.1" }
+                    Text { font.pixelSize: 24; color: ink; text: "Head unit    /    Borealis 0.1.2" }
                     Text { font.pixelSize: 21; color: dim; text: "Uptime    "+(uptime<0?"Unknown":uptime+" min")+"       HDD3 free    "+(freeMB<0?"Unknown":freeMB+" MB") }
                     Text { width: parent.width; font.pixelSize: 20; color: dim; wrapMode: Text.Wrap
                         text: "DoIP   /   198.18.32.1   /   TCP 13400\nAccess from this head unit is unverified. A failed connection says nothing about the health of the car.\n\nNRC means a module refused a request. Unread means no valid result. No data leaves the car." }

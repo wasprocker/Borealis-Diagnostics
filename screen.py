@@ -3,12 +3,18 @@ import os
 os.environ['QT_QPA_PLATFORM']='offscreen'
 os.environ['QT_QUICK_BACKEND']='software'
 from pathlib import Path
-from PyQt5.QtCore import QUrl, Qt, QPoint, QMetaObject
+from PyQt5.QtCore import QUrl, Qt, QPoint, QMetaObject, qInstallMessageHandler
 from PyQt5.QtGui import QGuiApplication
 from PyQt5.QtQuick import QQuickView
 from PyQt5.QtTest import QTest
 
 app=QGuiApplication([])
+warnings=[]
+def record(kind,context,message):
+    print(message)
+    if '.qml:' in message or 'ReferenceError' in message or 'TypeError' in message:
+        warnings.append(message)
+qInstallMessageHandler(record)
 w=QQuickView()
 w.setSource(QUrl.fromLocalFile(str(Path('build/pkg/qml/main.qml').resolve())))
 root=w.rootObject()
@@ -68,6 +74,8 @@ click(665,221)
 assert root.property('confirm')
 p('layoutState',2)
 assert not root.property('confirm')
+QTest.qWait(50)
+assert not warnings, warnings
 print('QML tabs, status handling, compact layout and confirmation passed.')
 
 
