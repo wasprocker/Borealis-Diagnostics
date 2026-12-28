@@ -1,7 +1,7 @@
 {
   "scope": "ARM instructions, simulated HMI/CE and in-memory gateway. No vehicle or firmware.",
-  "version": "0.2.1",
-  "package_sha256": "f68dcb708a5860323d9004c15a9a9e4dfb61131844b607dff454c69c8af61056",
+  "version": "0.3.0",
+  "package_sha256": "e8944c91cdb43167238dbfddde544c63c335a69377e1a0bf1a0da461b8eaa297",
   "runs": [
     {
       "model": "3.0",
@@ -104,6 +104,66 @@
           "queries": 14,
           "events": 15
         },
+        "tcp_timeout": {
+          "phase": 6,
+          "detail": 0,
+          "queries": 0,
+          "events": 0
+        },
+        "tcp_refused": {
+          "phase": 5,
+          "detail": 10061,
+          "queries": 0,
+          "events": 0
+        },
+        "tcp_unknown": {
+          "phase": 5,
+          "detail": -2,
+          "queries": 0,
+          "events": 0
+        },
+        "read_error": {
+          "phase": 5,
+          "detail": 10054,
+          "queries": 1,
+          "events": 0
+        },
+        "send_error": {
+          "phase": 5,
+          "detail": 10054,
+          "queries": 0,
+          "events": 0
+        },
+        "oversize": {
+          "phase": 8,
+          "detail": 0,
+          "queries": 1,
+          "events": 0
+        },
+        "immediate": {
+          "phase": 4,
+          "detail": 0,
+          "queries": 14,
+          "events": 15
+        },
+        "range": {
+          "phase": 4,
+          "detail": 0,
+          "queries": 14,
+          "events": 15
+        },
+        "untested": {
+          "phase": 4,
+          "detail": 0,
+          "queries": 14,
+          "events": 14
+        },
+        "priority": {
+          "phase": 4,
+          "detail": 0,
+          "queries": 14,
+          "events": 46
+        },
         "hidden": {
           "phase": 9,
           "detail": 0,
@@ -123,7 +183,7 @@
           "events": 15
         }
       },
-      "simulated_calls": 5403
+      "simulated_calls": 8162
     },
     {
       "model": "3.2",
@@ -226,6 +286,66 @@
           "queries": 14,
           "events": 15
         },
+        "tcp_timeout": {
+          "phase": 6,
+          "detail": 0,
+          "queries": 0,
+          "events": 0
+        },
+        "tcp_refused": {
+          "phase": 5,
+          "detail": 10061,
+          "queries": 0,
+          "events": 0
+        },
+        "tcp_unknown": {
+          "phase": 5,
+          "detail": -2,
+          "queries": 0,
+          "events": 0
+        },
+        "read_error": {
+          "phase": 5,
+          "detail": 10054,
+          "queries": 1,
+          "events": 0
+        },
+        "send_error": {
+          "phase": 5,
+          "detail": 10054,
+          "queries": 0,
+          "events": 0
+        },
+        "oversize": {
+          "phase": 8,
+          "detail": 0,
+          "queries": 1,
+          "events": 0
+        },
+        "immediate": {
+          "phase": 4,
+          "detail": 0,
+          "queries": 14,
+          "events": 15
+        },
+        "range": {
+          "phase": 4,
+          "detail": 0,
+          "queries": 14,
+          "events": 15
+        },
+        "untested": {
+          "phase": 4,
+          "detail": 0,
+          "queries": 14,
+          "events": 14
+        },
+        "priority": {
+          "phase": 4,
+          "detail": 0,
+          "queries": 14,
+          "events": 46
+        },
         "hidden": {
           "phase": 9,
           "detail": 0,
@@ -245,7 +365,7 @@
           "events": 15
         }
       },
-      "simulated_calls": 5403
+      "simulated_calls": 8162
     }
   ]
 }
