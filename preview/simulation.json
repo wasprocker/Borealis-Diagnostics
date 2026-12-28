@@ -1,7 +1,7 @@
 {
   "scope": "ARM instructions, simulated HMI/CE and in-memory gateway. No vehicle or firmware.",
-  "version": "0.3.1",
-  "package_sha256": "676de08d663f4182c2424ea95eb5ec563944011da9259aaba2de9117c2ff32db",
+  "version": "0.3.2",
+  "package_sha256": "0853a6a2ecb95b115929e7d9ddd66a337c0afa79b77c89ff6bd3634b94eb25d4",
   "runs": [
     {
       "model": "3.0",
@@ -164,6 +164,18 @@
           "queries": 14,
           "events": 46
         },
+        "short_cabin": {
+          "phase": 8,
+          "detail": 0,
+          "queries": 12,
+          "events": 12
+        },
+        "short_service": {
+          "phase": 8,
+          "detail": 0,
+          "queries": 13,
+          "events": 13
+        },
         "hidden": {
           "phase": 9,
           "detail": 0,
@@ -183,7 +195,7 @@
           "events": 15
         }
       },
-      "simulated_calls": 8162
+      "simulated_calls": 9006
     },
     {
       "model": "3.2",
@@ -346,6 +358,18 @@
           "queries": 14,
           "events": 46
         },
+        "short_cabin": {
+          "phase": 8,
+          "detail": 0,
+          "queries": 12,
+          "events": 12
+        },
+        "short_service": {
+          "phase": 8,
+          "detail": 0,
+          "queries": 13,
+          "events": 13
+        },
         "hidden": {
           "phase": 9,
           "detail": 0,
@@ -365,7 +389,7 @@
           "events": 15
         }
       },
-      "simulated_calls": 8162
+      "simulated_calls": 9006
     }
   ]
 }
