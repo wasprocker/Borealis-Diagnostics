@@ -1,0 +1,92 @@
+"""Build the standalone CE7 ARM tile and an unlisted Homebrew repository."""
+import json, shutil, subprocess, sys
+from pathlib import Path
+from PIL import Image, ImageDraw
+
+root = Path(__file__).resolve().parent
+vendor = root / 'vendor'
+pin = 'a5ff9c18846f41927f01d5d5110e9dc9ea142e59'
+if not vendor.exists():
+    subprocess.check_call(['git','clone','--no-checkout','https://github.com/aaayd/SPAppstore.git',str(vendor)])
+    subprocess.check_call(['git','-C',str(vendor),'checkout','--detach',pin])
+if (vendor/'.git').exists():
+    assert subprocess.check_output(['git','-C',str(vendor),'rev-parse','HEAD'],text=True).strip()==pin
+ihu = vendor/'ihu'
+view = vendor/'view'
+sys.path.insert(0,str(ihu))
+import manifest, toolchain
+work = root/'build'
+work.mkdir(exist_ok=True)
+cfg = manifest.read_conf(root/'app.conf')
+pkg = work/'pkg'
+repo = work/'repository'
+pkg.mkdir(exist_ok=True)
+(pkg/'qml').mkdir(exist_ok=True)
+
+def adapt():
+    # Keep the native HMI state transitions. Repurpose the two unused debug slots.
+    src=(view/'shell.cpp').read_text(encoding='utf-8')
+    src=src.replace('L"Homebrew"','L"Borealis"')
+    src=src[:src.index('  /* Only logged,')] + '''  else if (id == 4) beginRead();
+  else if (id == 5) endRead();
+''' + src[src.index('}\n\nstatic bool link_signal'):]
+    src='\n'.join(l for l in src.splitlines() if '2notifyImageOperation' not in l and '2notifySwitchImage' not in l and 'sysui->requestSwitchImageOperationOnTile' not in l)
+    src=src.replace('  shell->start();','''  if (root) {
+    bool beginOK=link_signal(root,"2scanAsked()",shell,"1onGesture()",L"scan");
+    bool stopOK=link_signal(root,"2cancelAsked()",shell,"1onSwitch()",L"cancel");
+    root->setProperty("nativeReady",QVariant(beginOK && stopOK ? 1 : 0));
+  }
+  shell->start();''')
+    src=src.replace('allowed = on;', 'allowed = on;\n    if (!on) endRead();')
+    assert 'scanAsked' in src and '2notifyImageOperation' not in src and 'if (!on) endRead' in src
+    (work/'shell.cpp').write_text('void beginRead(); void endRead();\n'+src+'\n',encoding='utf-8')
+
+def assets():
+    manifest.write_manifest(cfg,str(pkg/'ManifestFile.ini'))
+    for f in ['main.qml','Data.js']:
+        shutil.copyfile(root/f,pkg/'qml'/f)
+    shutil.copyfile(vendor/'LICENSE.md',pkg/'LICENSE.md')
+    shutil.copyfile(ihu/'openihu'/'LICENSE',pkg/'OpenIHU.txt')
+    img=Image.new('RGBA',(704,704))
+    d=ImageDraw.Draw(img)
+    d.rounded_rectangle((14,14,690,690),radius=160,fill='#102430')
+    d.arc((113,111,591,589),135,405,fill='#72e6cd',width=37)
+    d.line([(86,382),(220,382),(298,303),(362,460),(438,344),(480,382),(618,382)],fill='#f0f8ff',width=34,joint='curve')
+    d.ellipse((314,518,390,594),fill='#72e6cd')
+    for f,n in [('icon',84),('app_pane',84),('mini',80),('tile_icon',176)]:
+        img.resize((n,n),Image.Resampling.LANCZOS).save(pkg/(f+'.png'))
+    meta=dict(version=cfg['VersionName'],ihu=['3.0'],author='wasprocker',
+              summary='Experimental read-only diagnostics. Parked use only. Built-in gateway access unverified.')
+    (pkg/'store.json').write_text(json.dumps(meta),encoding='utf-8')
+
+def compile_tile():
+    tc=toolchain.Ihu(str(ihu/'openihu'),str(work))
+    tc.imports('coredll',[str(ihu/'openihu/spec/coredll.spec'),str(ihu/'coredll_store.spec')])
+    tc.imports('ws2',[str(ihu/'ws2.spec')],prelude='#include "ihu_ws2_types.h"')
+    tc.cxx_imports('qt',str(view/'qt.imports'))
+    objects=[]
+    for src in [root/'main.cpp',work/'shell.cpp']:
+        obj=str(work/(src.stem+'.o'))
+        subprocess.check_call(tc.cxx+tc.cflags+tc.cxxflags+['-I',str(view),'-I',str(ihu),'-Wall','-c',str(src),'-o',obj])
+        objects.append(obj)
+    exe=tc.link(cfg['ViewProcess'],objects,['coredll','ws2','qt'])
+    shutil.copyfile(exe,pkg/cfg['ViewProcess'])
+
+def publish_folder():
+    def tool(*args):
+        subprocess.check_call([sys.executable,str(vendor/'tools/repo-tool.py'),*map(str,args)])
+    repo.mkdir(exist_ok=True)
+    index=repo/'spappstore.json'
+    index.write_text(json.dumps(dict(format=1,name="Borealis Diagnostics",discoverable=False,apps=[])),encoding='utf-8')
+    tool('add',repo,pkg)
+    tool('check',repo,'--offline')
+    data=json.loads(index.read_text(encoding='utf-8'))
+    assert data['discoverable'] is False and data['apps'][0]['ihu']==['3.0']
+    print('Homebrew repository:',repo)
+
+if __name__=='__main__':
+    adapt()
+    assets()
+    if '--assets' not in sys.argv:
+        compile_tile()
+        publish_folder()

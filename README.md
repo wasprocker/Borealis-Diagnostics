@@ -1,2 +1,31 @@
-# Borealis-Diagnostics
-Experimental read-only diagnostics for Volvo Sensus IHU 3.0. In development, untested in a car.
+# Borealis Diagnostics
+
+Experimental, stand-alone read-only Sensus tile for IHU 3.0. No dongle, phone, laptop, cloud login or background service. **Untested in a vehicle.** This project is independent of Volvo and V-Tool. Unofficial software can damage a head unit. Bench testing is recommended before vehicle use.
+
+## Test build
+
+For an existing, working Homebrew installation only. In Repositories, add `wasprocker/Borealis-Diagnostics` once the build has published the package. Check for **Borealis**, ID `0x000000B7`. Cancel if the ID is already in use by another app. The index is public and excluded from Discover. No firmware or Homebrew update is included. The [Homebrew author](https://github.com/aaayd/SPAppstore) warns about restart loops on IHU 3.0/3.1 with old releases (1.1.3 and earlier).
+
+Only use while parked. Opening the tile reads local uptime and HDD3 free space. **Scan car** asks for parking confirmation before a single pass, limited to 30 seconds. Stop cancels the connection. Scanning stops when hidden. There is no motion interlock. Stop if a warning appears. Results are snapshots, kept in memory until a new scan or process exit. Do not rely on this tool for safety or repair decisions.
+
+## What to expect
+
+- The app makes one normal TCP connection to the proposed built-in DoIP endpoint. Direct diagnostics from the IHU to the VCM have **not** been established. A refused, blocked or timed-out connection is a useful test outcome. Record the displayed phase and numeric error. No alternate routes, firewall changes, discovery scans, or authentication attempts.
+- If routing is accepted, the app requests DTCs from engine, transmission, central electronics, driver display, climate and brake modules. It shows raw three-byte UDS identifiers with status bits. Up to 32 entries are displayed per module with the total count retained. Manufacturer-specific meanings are not inferred.
+- Eight single readings cover starter and auxiliary voltage, battery charge and current, transmission oil temperature, boost air temperature, cabin temperature and distance since service. Support varies. Conversion rules are experimental.
+- Unread means unknown. A zero applies only to a successful response for that module. A negative response is marked NRC. No fault clearing, configuration, programming, routines, security access, VIN requests, report uploads or stored vehicle logs.
+- Remove via Homebrew's Installed tab. The app does not register a startup service.
+
+## Development
+
+Python 3.12, Git, Node and a C++ compiler. Run `python -m pip install ziglang==0.17.1 Pillow`, then `python build.py`. The builder checks out the pinned [SPAppstore](https://github.com/aaayd/SPAppstore/tree/a5ff9c18846f41927f01d5d5110e9dc9ea142e59) toolchain, adapts the shell, cross-compiles for Cortex-A9, runs the upstream PE checks and checks the Homebrew index in `build/repository`. The repository ZIP is for Homebrew, not for direct USB flashing.
+
+Run `c++ test.cpp -o test && ./test` and `node test-data.js`. For the screen test install PyQt5 and run `python screen.py` after building. Synthetic test events only exist in the desktop test harness. Desktop Qt 5.15 is different from the IHU's Qt 5.1.
+
+## Evidence and notices
+
+Signal definitions and [2017 recordings](https://github.com/OBDb/Volvo-V90/blob/HEAD/tests/test_cases/2017/command_support.yaml) from [OBDb](https://github.com/OBDb/Volvo-V90/blob/HEAD/signalsets/v3/default.json). These support the choice of identifiers, not the availability of the head-unit path. Module addresses and gateway assumptions follow [OpenIHU Diagnostics research](https://github.com/aaayd/OpenIHU-Diagnostics/blob/main/docs/sources.md). The older-unit test here is separate from that project's 3.2 application.
+
+Required Notice: Copyright (c) 2026 aaayd (https://github.com/aaayd)
+
+The adapted startup and shell are based on SPAppstore. Noncommercial use under [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0/). The distributed package includes the upstream licence and the MIT notice for the [OpenIHU runtime](https://github.com/x119/OpenIHU).

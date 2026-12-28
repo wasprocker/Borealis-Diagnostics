@@ -1,0 +1,181 @@
+// Standalone IHU 3.0 tile. Startup adapted from aaayd/SPAppstore view/main.cpp.
+// Required Notice: Copyright (c) 2026 aaayd (https://github.com/aaayd)
+// PolyForm Noncommercial 1.0.0, see LICENSE.md.
+#include "view.h"
+#include "args.h"
+#include "protocol.h"
+extern "C" {
+#include "imports_ws2.h"
+}
+wchar_t g_base[260];
+void operator delete(void *) noexcept {}
+void operator delete(void *, unsigned int) noexcept {}
+static QString qs(const wchar_t *s) {
+    return QString::fromWCharArray((const ushort_t*)s,(int)ihu_wcslen(s));
+}
+
+// Nonblocking, one transaction at a time. Never bind/listen or change network policy.
+class Reader : public QObject {
+    QObject *root;
+    SOCKET sock;
+    int clockId, index, received, needed, sent, length, serial;
+    bool opening, ready;
+    unsigned began, since, gap, last;
+    Octet rx[MAX_FRAME], tx[15];
+    unsigned wsa[128];
+    void prop(const char *name,int v) { root->setProperty(name,QVariant(v)); }
+    void post(int kind,int val,int flags=0) {
+        prop("slotIndex",index); prop("payload",val); prop("flags",flags);
+        prop("kind",kind); prop("serial",++serial);
+    }
+    void finish(int state,int detail=0) {
+        if(clockId) killTimer(clockId);
+        clockId=0;
+        if(sock!=(SOCKET)-1) closesocket(sock);
+        sock=(SOCKET)-1;
+        prop("detail",detail); prop("phase",state);
+    }
+    void failSocket() { finish(5,WSAGetLastError()); }
+    void queue(int what) {
+        length=request(what,tx); sent=received=0; needed=8;
+    }
+    void advance() {
+        if(++index==COUNT) { finish(4); return; }
+        prop("progress",index);
+        queue(index); since=last=GetTickCount(); gap=180;
+    }
+    void handle() {
+        int value;
+        Result r=parse(index,rx,needed,value);
+        received=0; needed=8;
+        switch(r) {
+        case Invalid: finish(8); break;
+        case Denied: finish(7,value); break;
+        case RouteOK: prop("phase",3); advance(); break;
+        case WaitMore: break;
+        case Alive: queue(-2); break;
+        case Negative:
+            post(3,value);
+            if(value==0x33 || value==0x34) finish(7,value);
+            else advance();
+            break;
+        case Rejected: post(4,value); finish(10,value); break;
+        case Codes:
+            for(int j=0;j<value && j<32;j++) {
+                const Octet *d=rx+15+4*j;
+                post(1,(word(d)<<8)|d[2],d[3]);
+            }
+            post(2,value); advance(); break;
+        case Reading: post(5,value); advance(); break;
+        }
+    }
+protected:
+    void timerEvent(QTimerEvent *) override {
+        if(!clockId) return;
+        unsigned now=GetTickCount();
+        if(now-began>=30000 || now-since>=3500) { finish(6,index+1); return; }
+        if(opening) {
+            fd_set wr,ex;
+            wr.fd_count=ex.fd_count=1; wr.fd_array[0]=ex.fd_array[0]=sock;
+            timeval wait={0,0};
+            int n=select(0,0,&wr,&ex,&wait);
+            if(n<0) { failSocket(); return; }
+            if(!n) return;
+            int err=0,len=sizeof(err);
+            if(getsockopt(sock,0xffff,0x1007,(char*)&err,&len)) { failSocket(); return; }
+            if(ex.fd_count || err || !wr.fd_count) { finish(5,err); return; }
+            opening=false; since=now; prop("phase",2);
+        }
+        if(now-last<gap) return;
+        if(sent<length) {
+            int n=send(sock,(const char*)tx+sent,length-sent,0);
+            if(n<0 && WSAGetLastError()==10035) return;
+            if(n<=0) { failSocket(); return; }
+            sent+=n; return;
+        }
+        for(int i=0;i<4;i++) {
+            int n=recv(sock,(char*)rx+received,needed-received,0);
+            if(n<0 && WSAGetLastError()==10035) return;
+            if(n<=0) { finish(5,n<0?WSAGetLastError():0); return; }
+            received+=n;
+            if(received<needed) return;
+            if(needed==8) {
+                needed=frameSize(rx);
+                if(needed<8) { finish(8); return; }
+                if(needed>8) continue;
+            }
+            handle(); return;
+        }
+    }
+public:
+    Reader(QObject *o):QObject(0),root(o),sock((SOCKET)-1),clockId(0),serial(0),ready(false) {}
+    const QMetaObject *metaObject() const override { return qobject_meta_import; }
+    void stop() { if(clockId) finish(9); }
+    void local() {
+        unsigned long long bytes=0;
+        prop("uptime",(int)(GetTickCount()/60000U));
+        prop("freeMB",GetDiskFreeSpaceExW(L"\\HDD3\\",&bytes,0,0)?(int)(bytes>>20):-1);
+    }
+    void start() {
+        if(clockId) return;
+        local();
+        prop("phase",1); prop("detail",0); prop("progress",-1);
+        if(!ready) {
+            int err=WSAStartup(0x0202,wsa);
+            if(err) { finish(5,err); return; }
+            ready=true;
+        }
+        sock=socket(2,1,6);
+        if(sock==(SOCKET)-1) { failSocket(); return; }
+        unsigned long yes=1;
+        if(ioctlsocket(sock,(long)0x8004667e,&yes)) { failSocket(); return; }
+        sockaddr_in addr={};
+        addr.sin_family=2;
+        put((Octet*)&addr.sin_port,13400);
+        Octet *ip=(Octet*)&addr.sin_addr;
+        ip[0]=198; ip[1]=18; ip[2]=32; ip[3]=1;
+        opening=connect(sock,&addr,sizeof(addr))!=0;
+        if(opening && WSAGetLastError()!=10035) { failSocket(); return; }
+        if(!opening) prop("phase",2);
+        index=-1; queue(index); since=began=last=GetTickCount(); gap=0;
+        clockId=startTimer(50,Qt::CoarseTimer);
+        if(!clockId) finish(5);
+    }
+};
+static Reader *reader;
+void beginRead() { if(reader) reader->start(); }
+void endRead() { if(reader) reader->stop(); }
+
+extern "C" int ihu_main() {
+    static prog_args args;
+    wchar_t dir[260], qdir[300], path[320];
+    int n=(int)GetModuleFileNameW(0,dir,260);
+    if(n<=0 || n>=260) return 1;
+    while(n && dir[n-1]!=L'\\') --n;
+    if(n<5) return 1;
+    dir[n]=0;
+    int b=n-1;
+    while(b && dir[b-1]!=L'\\') --b;
+    for(int k=0;k<b;k++) g_base[k]=dir[k];
+    g_base[b]=0;
+    args_get(&args);
+    wsprintfW(qdir,L"%sqml",dir);
+    wsprintfW(path,L"%s\\main.qml",qdir);
+    if(!ihu_file_exists(path)) return 2;
+    new (ihu_alloc(1024)) QGuiApplication(args.argc,args.argv,0x050100);
+    QQuickView *v=new (ihu_alloc(1024)) QQuickView(0);
+    v->setResizeMode(QQuickView::SizeRootObjectToView);
+    v->window()->resize(768,1024);
+    v->quickWindow()->setColor(QColor(Qt::transparent));
+    v->quickWindow()->setClearBeforeRendering(true);
+    v->engine()->addImportPath(qs(qdir));
+    StoreShell *shell=shell_start(v);
+    v->setSource(QUrl::fromLocalFile(qs(path)));
+    if(!v->rootObject()) return 3;
+    reader=new (ihu_alloc(sizeof(Reader))) Reader(reinterpret_cast<QObject*>(v->rootObject()));
+    reader->local();
+    shell_qml_loaded(shell);
+    int rc=QGuiApplication::exec();
+    endRead();
+    return rc;
+}

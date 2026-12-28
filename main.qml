@@ -1,0 +1,224 @@
+import QtQuick 2.0
+import "Data.js" as D
+
+Item {
+    id: unit
+    width: 768; height: 1024
+    property int safeX: 0
+    property int safeY: 0
+    property int safeWidth: 0
+    property int safeHeight: 0
+    property int touchY: 0
+    property int layoutState: 0
+    property int nativeReady: 0
+    property int uptime: -1
+    property int freeMB: -1
+    property int phase: 0
+    property int detail: 0
+    property int progress: -1
+    property int serial: 0
+    property int slotIndex: -1
+    property int payload: 0
+    property int flags: 0
+    property int kind: 0
+    property int tab: 0
+    property int done: 0
+    property int total: 0
+    property int samples: 0
+    property bool confirm: false
+    property bool busy: phase>0 && phase<4
+    property int banner: layoutState===3 && touchY>safeY && touchY<safeY+safeHeight-100 ? touchY-safeY : 0
+    property string stamp: ""
+    property color mint: "#79e5c8"
+    property color amber: "#ffc074"
+    property color ink: "#f1f7fa"
+    property color dim: "#a6bbc9"
+    signal fullScreenAsked()
+    signal scanAsked()
+    signal cancelAsked()
+    ListModel { id: modules }
+    ListModel { id: values }
+    ListModel { id: codes }
+    function resetData() {
+        done=0; total=0; samples=0; stamp=""
+        modules.clear(); values.clear(); codes.clear()
+        for(var i=0;i<6;i++) modules.append({result:"Unread",tone:0})
+        for(var j=0;j<8;j++) values.append({result:"Unread",tone:0})
+    }
+    Component.onCompleted: resetData()
+    onLayoutStateChanged: {
+        confirm=false
+        if(layoutState!==3 && layoutState!==4 && busy) cancelAsked()
+    }
+    onPhaseChanged: {
+        if(phase>=4) stamp=Qt.formatTime(new Date(),"hh:mm:ss")
+    }
+    onSerialChanged: {
+        var i=slotIndex, val, tone
+        if(i<0 || i>=14) return
+        if(kind===1 && i<6) {
+            codes.append({src:D.modules[i],code:D.hex(payload,6),info:D.status(flags)})
+            return
+        }
+        if(kind===2 && i<6) {
+            done++; total+=payload
+            val=payload===0?"0 codes":payload+" code"+(payload===1?"":"s")
+            tone=payload?2:1
+        } else if(kind===5 && i>=6) {
+            var reading=D.convert(i-6,payload)
+            if(reading!==null) samples++
+            val=reading===null?"Out of range":reading+" "+D.units[i-6]
+            tone=reading===null?2:1
+        } else {
+            val=(kind===3?"NRC ":"Route ")+D.hex(payload,2); tone=2
+        }
+        if(i<6) modules.set(i,{result:val,tone:tone})
+        else values.set(i-6,{result:val,tone:tone})
+    }
+    function start() {
+        if(!nativeReady || busy || (layoutState!==3 && layoutState!==4)) return
+        confirm=false; resetData(); scanAsked()
+    }
+    onTabChanged: scroll.contentY=0
+    Rectangle {
+        id: panel
+        x: safeX; y: safeY+banner
+        width: safeWidth>0?safeWidth:unit.width
+        height: safeHeight>0?safeHeight-banner:unit.height
+        color: "#0a131c"; clip: true
+        property bool small: height<600
+        Row {
+            id: top
+            x: 18; y: 10; spacing: 12
+            Image { source: "../icon.png"; width: 54; height: 54 }
+            Column {
+                width: panel.width-(layoutState===3?355:275)
+                Text { color: ink; font.pixelSize: 26; font.bold: true; text: "Borealis" }
+                Text { color: dim; font.pixelSize: 17; text: "IHU 3.0    /    READ ONLY" }
+            }
+            Rectangle {
+                visible: layoutState===3; width: 68; height: 56; radius: 8
+                color: "#24394b"
+                Text { anchors.centerIn: parent; text: "Full"; font.pixelSize: 20; color: ink }
+                MouseArea { anchors.fill: parent; onClicked: unit.fullScreenAsked() }
+            }
+            Rectangle {
+                width: 158; height: 56; radius: 8
+                color: busy?amber:nativeReady?mint:dim
+                Text { anchors.centerIn: parent; text: busy?"Stop":phase===0?"Scan car":"Scan again"; color: "#062329"; font.bold: true; font.pixelSize: 22 }
+                MouseArea { anchors.fill: parent; enabled: nativeReady===1
+                    onClicked: { if(busy) unit.cancelAsked(); else unit.confirm=true }
+                }
+            }
+        }
+        Rectangle {
+            id: stateBox
+            x: 18; y: 78; width: parent.width-36; height: panel.small?76:114
+            color: "#132635"; radius: 10
+            Rectangle { width: 5; height: parent.height; radius: 2; color: phase>4 || (phase===4 && done<6)?amber:mint }
+            Text { x: 18; y: panel.small?7:19; width: parent.width-145
+                font.pixelSize: panel.small?23:28; font.bold: true; color: ink; elide: Text.ElideRight
+                text: nativeReady?D.message(phase,detail):"Waiting for Sensus" }
+            Text { anchors.right: parent.right; anchors.rightMargin: 16; y: panel.small?11:24
+                color: dim; font.pixelSize: 19; text: busy?(progress<0?"":(progress+1)+" / 14"):stamp }
+            Text { x: 18; y: panel.small?40:65; width: parent.width-30; elide: Text.ElideRight
+                color: dim; font.pixelSize: panel.small?18:21; text: D.note(phase,detail,done) }
+            Rectangle { anchors.bottom: parent.bottom; height: 3; color: mint; visible: busy; width: parent.width*(progress+1)/14 }
+        }
+        Row {
+            id: tabs
+            x: 18; y: stateBox.y+stateBox.height+5
+            Repeater {
+                model: 4
+                Item {
+                    width: (panel.width-36)/4; height: 57
+                    Text { anchors.centerIn: parent; text: ["Modules","Faults"+(total?" ("+total+")":""),"Readings","System"][index]
+                        font.pixelSize: 21; color: tab===index?mint:dim; font.bold: tab===index }
+                    Rectangle { anchors.bottom: parent.bottom; height: 3; width: parent.width; color: tab===index?mint:"#223747" }
+                    MouseArea { anchors.fill: parent; onClicked: unit.tab=index }
+                }
+            }
+        }
+        Flickable {
+            id: scroll
+            x: 18; y: tabs.y+62; width: parent.width-36; height: parent.height-y-6
+            clip: true; contentWidth: width; contentHeight: body.height
+            boundsBehavior: Flickable.StopAtBounds
+            Column {
+                id: body; width: scroll.width
+                Column {
+                    visible: tab===0; width: parent.width
+                    Repeater {
+                        model: modules
+                        Item {
+                            width: body.width; height: panel.small?62:86
+                            Text { x: 10; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 21; font.bold: true; color: dim; text: D.modules[index] }
+                            Text { x: 94; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 22; color: ink; text: D.names[index] }
+                            Text { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
+                                font.pixelSize: 21; color: tone===2?amber:tone===1?mint:dim; text: phase===3 && progress===index?"Reading...":result }
+                            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#223747" }
+                        }
+                    }
+                }
+                Column {
+                    visible: tab===1; width: parent.width; spacing: 10
+                    Text { width: parent.width; color: dim; font.pixelSize: 20; wrapMode: Text.Wrap
+                        text: total>0?"Raw UDS codes and status flags. Up to 32 per module.":done===6?"No codes returned by the six modules read.":done===0?"No fault memories read yet.":"No codes returned so far. Some modules remain unread."
+ }
+                    Repeater {
+                        model: codes
+                        Rectangle {
+                            width: body.width; height: 82; color: "#172733"; radius: 8
+                            Text { x: 14; y: 8; color: amber; font.pixelSize: 24; font.bold: true; text: src+"   "+code }
+                            Text { x: 14; y: 43; color: ink; font.pixelSize: 19; text: info }
+                        }
+                    }
+                }
+                Column {
+                    visible: tab===2; width: parent.width
+                    Text { width: parent.width; height: 40; verticalAlignment: Text.AlignVCenter; font.pixelSize: 18; color: dim; text: "Snapshot    /    "+samples+" of 8 values    /    Scan again to refresh" }
+                    Grid {
+                        columns: 2; spacing: 10
+                        Repeater {
+                            model: values
+                            Rectangle {
+                                width: (body.width-10)/2; height: panel.small?103:124; color: "#162634"; radius: 10
+                                Text { x: 15; y: 10; color: ink; font.pixelSize: 20; text: D.fields[index] }
+                                Text { x: 15; y: panel.small?35:42; color: tone===1?mint:tone===2?amber:dim; font.pixelSize: 29; font.bold: true; text: result }
+                                Text { x: 15; y: parent.height-28; color: dim; font.pixelSize: 16; text: D.sources[index] }
+                            }
+                        }
+                    }
+                }
+                Column {
+                    visible: tab===3; width: parent.width; spacing: 15
+                    Text { height: 4; text: "" }
+                    Text { font.pixelSize: 24; color: ink; text: "Head unit    /    Borealis 0.1.1" }
+                    Text { font.pixelSize: 21; color: dim; text: "Uptime    "+(uptime<0?"Unknown":uptime+" min")+"       HDD3 free    "+(freeMB<0?"Unknown":freeMB+" MB") }
+                    Text { width: parent.width; font.pixelSize: 20; color: dim; wrapMode: Text.Wrap
+                        text: "DoIP   /   198.18.32.1   /   TCP 13400\nAccess from this head unit is unverified. A failed connection says nothing about the health of the car.\n\nNRC means a module refused a request. Unread means no valid result. No data leaves the car." }
+                }
+            }
+        }
+        Rectangle {
+            visible: confirm; anchors.fill: parent; color: "#0e1e2b"
+            MouseArea { anchors.fill: parent }
+            Column {
+                anchors.centerIn: parent; width: parent.width-84; spacing: 18
+                Text { color: ink; font.pixelSize: 30; font.bold: true; text: "Is the car parked?" }
+                Text { color: dim; width: parent.width; font.pixelSize: 22; wrapMode: Text.Wrap
+                    text: "Experimental read-only scan. Keep the vehicle stationary. Stop if a warning appears. This app cannot detect motion." }
+                Row {
+                    spacing: 16
+                    Repeater {
+                        model: 2
+                        Rectangle { width: (panel.width-100)/2; height: 66; radius: 9; color: index?mint:"#2a4052"
+                            Text { anchors.centerIn: parent; font.pixelSize: 21; color: index?"#062329":ink; text: index?"Parked, start scan":"Cancel" }
+                            MouseArea { anchors.fill: parent; onClicked: { if(index) unit.start(); else unit.confirm=false } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
