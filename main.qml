@@ -27,6 +27,9 @@ Item {
     property int samples: 0
     property bool confirm: false
     property bool busy: phase>0 && phase<4
+    property bool canScan: nativeReady===1 && (layoutState===3 || layoutState===4)
+    property bool incomplete: phase>4 || (phase===4 && (done<6 || samples<8))
+    property int listed: codes.count
     property int banner: layoutState===3 && touchY>safeY && touchY<safeY+safeHeight-100 ? touchY-safeY : 0
     property string stamp: ""
     property color mint: "#79e5c8"
@@ -82,7 +85,7 @@ Item {
         else values.set(i-6,{result:val,tone:tone})
     }
     function start() {
-        if(!nativeReady || busy || (layoutState!==3 && layoutState!==4)) return
+        if(!canScan || busy || !confirm) return
         confirm=false; resetData(); scanAsked()
     }
     onTabChanged: scroll.contentY=0
@@ -110,9 +113,9 @@ Item {
             }
             Rectangle {
                 width: 158; height: 56; radius: 8
-                color: busy?amber:nativeReady?mint:dim
-                Text { anchors.centerIn: parent; text: busy?"Stop":phase===0?"Scan car":"Scan again"; color: "#062329"; font.bold: true; font.pixelSize: 22 }
-                MouseArea { anchors.fill: parent; enabled: nativeReady===1
+                color: busy?amber:canScan?mint:dim
+                Text { anchors.centerIn: parent; text: busy?"Stop":!canScan?"Unavailable":phase===0?"Scan car":"Scan again"; color: "#062329"; font.bold: true; font.pixelSize: 22 }
+                MouseArea { anchors.fill: parent; enabled: canScan || busy
                     onClicked: { if(busy) unit.cancelAsked(); else unit.confirm=true }
                 }
             }
@@ -121,14 +124,14 @@ Item {
             id: stateBox
             x: 18; y: 78; width: parent.width-36; height: panel.small?76:114
             color: "#132635"; radius: 10
-            Rectangle { width: 5; height: parent.height; radius: 2; color: phase>4 || (phase===4 && done<6)?amber:mint }
+            Rectangle { width: 5; height: parent.height; radius: 2; color: incomplete || !canScan?amber:mint }
             Text { x: 18; y: panel.small?7:19; width: parent.width-145
                 font.pixelSize: panel.small?23:28; font.bold: true; color: ink; elide: Text.ElideRight
-                text: nativeReady?D.message(phase,detail):"Waiting for Sensus" }
+                text: !canScan?"Waiting for Sensus":(phase===4 && incomplete)?"Partial results":D.message(phase,detail) }
             Text { anchors.right: parent.right; anchors.rightMargin: 16; y: panel.small?11:24
                 color: dim; font.pixelSize: 19; text: busy?(progress<0?"":(progress+1)+" / 14"):stamp }
             Text { x: 18; y: panel.small?40:65; width: parent.width-30; elide: Text.ElideRight
-                color: dim; font.pixelSize: panel.small?18:21; text: D.note(phase,detail,done) }
+                color: dim; font.pixelSize: panel.small?18:21; text: canScan?D.note(phase,detail,done,samples):"Scanning needs an active Sensus view." }
             Rectangle { anchors.bottom: parent.bottom; height: 3; color: mint; visible: busy; width: parent.width*(progress+1)/14 }
         }
         Row {
@@ -169,7 +172,7 @@ Item {
                 Column {
                     visible: tab===1; width: parent.width; spacing: 10
                     Text { width: parent.width; color: dim; font.pixelSize: 20; wrapMode: Text.Wrap
-                        text: total>0?"Raw UDS codes and status flags. Up to 32 per module.":done===6?"No codes returned by the six modules read.":done===0?"No fault memories read yet.":"No codes returned so far. Some modules remain unread."
+                        text: total>listed?"Showing "+listed+" of "+total+" codes. Limit of 32 per module.":total>0?"Raw UDS codes and status flags.":done===6?"No codes returned by the six modules read.":done===0?"No fault memories read yet.":"No codes returned so far. Some modules remain unread."
  }
                     Repeater {
                         model: codes
@@ -199,7 +202,7 @@ Item {
                 Column {
                     visible: tab===3; width: parent.width; spacing: 15
                     Text { height: 4; text: "" }
-                    Text { font.pixelSize: 24; color: ink; text: "Head unit    /    Pontus Diagnostics 0.2.0" }
+                    Text { font.pixelSize: 24; color: ink; text: "Head unit    /    Pontus Diagnostics 0.2.1" }
                     Text { font.pixelSize: 21; color: dim; text: "Uptime    "+(uptime<0?"Unknown":uptime+" min")+"       HDD3 free    "+(freeMB<0?"Unknown":freeMB+" MB") }
                     Text { width: parent.width; font.pixelSize: 20; color: dim; wrapMode: Text.Wrap
                         text: "DoIP   /   198.18.32.1   /   TCP 13400\nAccess from this head unit is unverified. A failed connection says nothing about the health of the car.\n\nNRC means a module refused a request. Unread means no valid result. No data leaves the car." }

@@ -25,6 +25,9 @@ int main() {
             assert(parse(i,b,n,v)==Codes && !v);
             put(b+6,11); b[15]=0x12;b[16]=0x34;b[17]=0x56;b[18]=9;
             assert(parse(i,b,19,v)==Codes && v==1);
+            b[14]=1; assert(parse(i,b,19,v)==Invalid);
+            b[18]=0; assert(parse(i,b,19,v)==Invalid);
+            b[18]=1; assert(parse(i,b,19,v)==Codes && v==1);
             put(b+6,10); assert(parse(i,b,18,v)==Invalid);
         } else {
             b[15]=1; b[16]=52;
@@ -32,7 +35,7 @@ int main() {
             b[14]^=1; assert(parse(i,b,n,v)==Invalid);
         }
         put(b+6,7); b[12]=0x7f;b[13]=i<6?0x19:0x22;b[14]=0x78;
-        assert(parse(i,b,15,v)==WaitMore);
+        assert(parse(i,b,15,v)==Pending);
         b[14]=0x31; assert(parse(i,b,15,v)==Negative && v==49);
         put(b+2,0x8003); assert(parse(i,b,15,v)==Rejected);
         b[9]^=1; assert(parse(i,b,15,v)==Invalid);

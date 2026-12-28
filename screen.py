@@ -20,14 +20,24 @@ w.setSource(QUrl.fromLocalFile(str(Path('build/pkg/qml/main.qml').resolve())))
 root=w.rootObject()
 assert root is not None, w.errors()
 p=root.setProperty
-p('safeWidth',748)
-p('safeHeight',856)
+def layout(state):
+    p('safeX',8)
+    p('safeWidth',748)
+    p('safeY',320 if state==3 else 80)
+    p('safeHeight',576 if state==3 else 856)
+    p('touchY',499 if state==3 else 80)
+    p('layoutState',state)
+    QTest.qWait(60)
+    assert root.property('banner')==(179 if state==3 else 0)
+asked=[]
+root.scanAsked.connect(lambda:asked.append('scan'))
+root.cancelAsked.connect(lambda:asked.append('stop'))
+root.fullScreenAsked.connect(lambda:asked.append('full'))
 p('nativeReady',1)
-p('layoutState',4)
 w.show()
 QTest.qWait(120)
 def click(x,y):
-    QTest.mouseClick(w,Qt.LeftButton,Qt.NoModifier,QPoint(x,y))
+    QTest.mouseClick(w,Qt.LeftButton,Qt.NoModifier,QPoint(x+root.property('safeX'),y+root.property('safeY')))
     QTest.qWait(60)
 def snapshot(name):
     grab=root.grabToImage()
@@ -37,33 +47,42 @@ def snapshot(name):
         if not grab.image().isNull(): break
     image=grab.image()
     assert not image.isNull()
+    image=image.copy(8,root.property('safeY'),748,root.property('safeHeight'))
     assert image.pixelColor(10,189 if name=="compact" else 10).alpha() == 255
     offset = 179 if name=="compact" else 0
     assert image.pixelColor(10,10+offset) != image.pixelColor(25,95+offset)
-    assert image.copy(0,0,748,576 if name=='compact' else 856).save('build/'+name+'.png')
+    assert image.save('build/'+name+'.png')
 click(670,40)
-assert root.property('confirm')
+assert not root.property('confirm') and not root.property('canScan') and not asked
+layout(4)
+click(670,40)
+assert root.property('confirm') and not asked
 click(207,510)
-assert not root.property('confirm')
+assert not root.property('confirm') and not asked
 traces=json.loads(Path('build/replay.json').read_text())
 def replay(scenario):
     for k,v in traces[scenario]:
         assert p(k,v),k
     QTest.qWait(80)
-asked=[]
-root.scanAsked.connect(lambda:asked.append('scan'))
 click(670,40)
+assert not asked
 click(535,510)
 assert asked==['scan'] and not root.property('confirm')
+p('phase',3)
+click(670,40)
+assert asked==['scan','stop'] and not root.property('confirm')
+replay('cancel')
+click(670,40)
+click(535,510)
+assert asked==['scan','stop','scan']
 replay('success')
+assert not root.property('incomplete')
 assert root.property('total')==1 and root.property('done')==6 and root.property('samples')==8
 for i,name in enumerate(['modules','faults','readings','system']):
     click(92+178*i,228)
     assert root.property('tab')==i
     snapshot(name)
-p('layoutState',3)
-p('safeHeight',576)
-p('touchY',179)
+layout(3)
 QMetaObject.invokeMethod(root,'resetData')
 assert root.property('total')==0 and root.property('done')==0
 replay('blocked')
@@ -71,17 +90,27 @@ assert root.property('phase')==5 and root.property('detail')==10013
 click(95,365)
 assert root.property('tab')==0
 snapshot('compact')
+click(520,221)
+assert asked==['scan','stop','scan','full']
 click(665,221)
 assert root.property('confirm')
 p('layoutState',2)
 assert not root.property('confirm')
-p('layoutState',4)
-p('safeHeight',856)
-for key in ('partial','denied','fragmented','cancel','invalid','timeout','security','route_nack','disconnect'):
+layout(4)
+for key in traces:
     QMetaObject.invokeMethod(root,'resetData')
     replay(key)
     counts=(root.property('done'),root.property('samples'))
-    assert counts=={'partial':(5,7),'fragmented':(6,8)}.get(key,(0,0)),(key,counts)
+    complete=key in ('success','fragmented','pending','many')
+    expected={'partial':(5,7),'no_readings':(6,0),'stop_active':(1,0),
+              'hide_active':(1,0),'deadline':(6,5)}
+    assert counts==((6,8) if complete else expected.get(key,(0,0))),(key,counts)
+    assert root.property('incomplete')== (not complete),key
+    if key=='many':
+        assert root.property('total')==33 and root.property('listed')==32
+    if key=='no_readings':
+        click(448,228)
+        snapshot('partial')
 QTest.qWait(50)
 assert not warnings, warnings
 print('QML tabs, status handling, compact layout and confirmation passed.')

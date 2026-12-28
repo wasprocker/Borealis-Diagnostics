@@ -25,12 +25,14 @@ function message(phase,detail) {
         "Connection unavailable","No response in time","Access refused","Unexpected response","Scan stopped","Route rejected"]
     return states[phase] || "Unavailable"
 }
-function note(phase,detail,done) {
+function note(phase,detail,done,samples) {
     if(phase===0) return "Park before scanning. No codes will be cleared."
     if(phase===1 || phase===2) return "Waiting for the built-in gateway."
     if(phase===3) return "Stay parked until the scan stops."
-    if(phase===4) return done===6?"All six fault memories responded.":done+" of 6 fault memories read. Coverage is incomplete."
-    if(phase===5) return detail===10013?"Network policy blocked access.":"Socket "+detail+"   /   Built-in diagnostics unavailable."
+    if(phase===4) return "Fault memories "+done+"/6    /    Readings "+samples+"/8"
+    if(phase===5 && detail===0) return "Gateway closed the connection."
+    if(phase===5 && detail===-1) return "Head unit timer unavailable."
+    if(phase===5) return detail===10013?"Network access denied (10013).":"Socket "+detail+"   /   Built-in diagnostics unavailable."
     if(phase===6) return "Timed out at "+(!detail?"gateway":detail<=6?modules[detail-1]:sources[detail-7])+". Results may be incomplete."
     if(phase===7 || phase===10) return "Request refused with code 0x"+hex(detail,2)+"."
     return "Incomplete scan. Unread modules are unknown."

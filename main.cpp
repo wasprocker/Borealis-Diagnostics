@@ -20,7 +20,7 @@ class Reader : public QObject {
     SOCKET sock;
     int clockId, index, received, needed, sent, length, serial;
     bool opening, ready;
-    unsigned began, since, gap, last;
+    unsigned began, since, gap, last, limit;
     Octet rx[MAX_FRAME], tx[15];
     unsigned wsa[128];
     void prop(const char *name,int v) { root->setProperty(name,QVariant(v)); }
@@ -42,7 +42,7 @@ class Reader : public QObject {
     void advance() {
         if(++index==COUNT) { finish(4); return; }
         prop("progress",index);
-        queue(index); since=last=GetTickCount(); gap=180;
+        queue(index); since=last=GetTickCount(); gap=180; limit=3500;
     }
     void handle() {
         int value;
@@ -53,6 +53,7 @@ class Reader : public QObject {
         case Denied: finish(7,value); break;
         case RouteOK: prop("phase",3); advance(); break;
         case WaitMore: break;
+        case Pending: since=GetTickCount(); limit=5000; break;
         case Alive: queue(-2); break;
         case Negative:
             post(3,value);
@@ -73,7 +74,7 @@ protected:
     void timerEvent(QTimerEvent *) override {
         if(!clockId) return;
         unsigned now=GetTickCount();
-        if(now-began>=30000 || now-since>=3500) { finish(6,index+1); return; }
+        if(now-began>=30000 || now-since>=limit) { finish(6,index+1); return; }
         if(opening) {
             fd_set wr,ex;
             wr.fd_count=ex.fd_count=1; wr.fd_array[0]=ex.fd_array[0]=sock;
@@ -93,12 +94,13 @@ protected:
             if(n<=0) { failSocket(); return; }
             sent+=n; return;
         }
-        for(int i=0;i<4;i++) {
+        // Drain short reads without letting one socket monopolize the GUI.
+        for(int i=0;i<16;i++) {
             int n=recv(sock,(char*)rx+received,needed-received,0);
             if(n<0 && WSAGetLastError()==10035) return;
             if(n<=0) { finish(5,n<0?WSAGetLastError():0); return; }
             received+=n;
-            if(received<needed) return;
+            if(received<needed) continue;
             if(needed==8) {
                 needed=frameSize(rx);
                 if(needed<8) { finish(8); return; }
@@ -137,9 +139,9 @@ public:
         opening=connect(sock,&addr,sizeof(addr))!=0;
         if(opening && WSAGetLastError()!=10035) { failSocket(); return; }
         if(!opening) prop("phase",2);
-        index=-1; queue(index); since=began=last=GetTickCount(); gap=0;
+        index=-1; queue(index); since=began=last=GetTickCount(); gap=0; limit=3500;
         clockId=startTimer(50,Qt::CoarseTimer);
-        if(!clockId) finish(5);
+        if(!clockId) finish(5,-1);
     }
 };
 static Reader *reader;

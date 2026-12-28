@@ -32,7 +32,9 @@ python simulate.py
 python screen.py
 ```
 
-[ARM results](preview/simulation.json) · [Modules](preview/modules.png) · [Faults](preview/faults.png) · [Readings](preview/readings.png) · [Compact view](preview/compact.png)
+[ARM results](preview/simulation.json) | [Modules](preview/modules.png) | [Faults](preview/faults.png) | [Readings](preview/readings.png) | [Partial results](preview/partial.png) | [Compact view](preview/compact.png)
+
+The tests cover cancellation before and during a scan, connection and protocol errors, repeated pending replies, fragmented input, missing readings, and 33 codes in one module. The 30-second limit uses a simulated clock. An amber result means some requests did not produce usable data. A completed scan does not imply a healthy vehicle.
 
 Each screenshot uses simulated data. The simulator executes the packaged ARM binary with SPAppstore's Unicorn framework. Windows CE, Qt calls, the HMI and the diagnostic gateway are simulated. No live sockets, firmware or user data are needed. The 3.0 profile uses Cortex-A9. The 3.2 profile uses Cortex-A15 as an additional compatibility check only. The package targets 3.0.
 

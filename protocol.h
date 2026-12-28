@@ -10,7 +10,7 @@ static const Query plan[] = {
     {0x1801,0xD903,2}, {0x1A01,0x4090,2}
 };
 enum { MODULES=6, COUNT=sizeof(plan)/sizeof(plan[0]), MAX_FRAME=2048 };
-enum Result { Invalid, WaitMore, Alive, RouteOK, Denied, Negative, Codes, Reading, Rejected };
+enum Result { Invalid, WaitMore, Pending, Alive, RouteOK, Denied, Negative, Codes, Reading, Rejected };
 inline unsigned word(const Octet *p) { return (p[0]<<8)|p[1]; }
 inline void put(Octet *p,unsigned v) { p[0]=(Octet)(v>>8); p[1]=(Octet)v; }
 inline int frameSize(const Octet *p) {
@@ -47,10 +47,13 @@ inline Result parse(int i,const Octet *p,int n,int &value) {
     if(type==0x8003) { value=p[0]; return Rejected; }
     if(type!=0x8001 || n<3) return Invalid;
     if(p[0]==0x7F && p[1]==(q.did?0x22:0x19) && n==3) {
-        value=p[2]; return value==0x78?WaitMore:Negative;
+        value=p[2]; return value==0x78?Pending:Negative;
     }
     if(!q.did) {
         if(p[0]!=0x59 || p[1]!=2 || !p[2] || (n-3)%4) return Invalid;
+        // The request selects every supported status. A record must match.
+        for(int k=6;k<n;k+=4)
+            if(!p[k] || (p[k] & ~p[2])) return Invalid;
         value=(n-3)/4; return Codes;
     }
     if(p[0]!=0x62 || word(p+1)!=q.did || n!=3+q.bytes) return Invalid;

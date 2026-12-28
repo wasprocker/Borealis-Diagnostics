@@ -54,6 +54,15 @@ class Gateway:
         self.alive=False
         self.queries=[]
         self.trace=[]
+        self.ms=0
+        self.delay=0
+        self.waited=False
+
+    def clock(self,p,t):
+        if self.mode!='deadline': return (p.unit.ticks()+self.delay)&0xffffffff
+        # Deterministic clock. Each send below advances to the next 2.5 s mark.
+        self.ms+=50
+        return self.ms
 
     def socket(self,p,t):
         assert not self.open and (p.arg(0),p.arg(1),p.arg(2))==(2,1,6)
@@ -103,6 +112,8 @@ class Gateway:
         assert self.routed and kind==0x8001 and i<len(EXPECTED)
         assert data==TESTER+EXPECTED[i], (data.hex(),i)
         self.queries.append(data.hex())
+        if self.mode=='deadline':
+            self.ms=2500*(i+1)
         sender=data[2:4]+TESTER
         if self.mode=='invalid':
             self.rx+=frame(0x8001,b'\x00\x01'+TESTER+b'\x59\x02\xff')
@@ -114,10 +125,16 @@ class Gateway:
         self.rx+=frame(0x8002,sender+b'\x00')
         if self.mode=='fragmented' and i==0:
             self.rx+=frame(7,b'')+frame(0x8001,sender+b'\x7f\x19\x78')
+        if self.mode=='pending' and i==0:
+            self.rx+=frame(0x8001,sender+b'\x7f\x19\x78')*2
         if self.mode=='security':
             response=b'\x7f\x19\x33'
-        elif self.mode=='partial' and i in (3,7):
+        elif (self.mode=='partial' and i in (3,7)) or (self.mode=='no_readings' and i>=6):
             response=bytes([0x7f,data[4],0x31])
+        elif self.mode=='many' and i==0:
+            response=b'\x59\x02\xff'+b''.join(bytes([3,j,0,9]) for j in range(1,34))
+        elif self.mode=='bad_status':
+            response=b'\x59\x02\x01\x03\x01\x00\x08'
         elif i<6:
             response=b'\x59\x02\xff'+(b'\x03\x01\x00\x09' if i==0 else b'')
         else:
@@ -128,7 +145,14 @@ class Gateway:
         assert self.open and p.arg(0)==41
         if self.mode=='disconnect' and self.queries: return 0
         if not self.rx: return arm.sock_fail(p,10035)
-        n=min(p.arg(2),len(self.rx),5 if self.mode=='fragmented' else 4096)
+        if self.mode=='pending' and self.rx.startswith(b'\x02\xfd\x80\x01') and len(self.queries)==1:
+            # Simulate successive waits just before each P2 / P2* deadline.
+            if not self.waited:
+                self.waited=True
+                self.delay+=2600 if not self.delay else 4000
+                return arm.sock_fail(p,10035)
+            self.waited=False
+        n=min(p.arg(2),len(self.rx),{'fragmented':5,'many':2}.get(self.mode,4096))
         p.uc.mem_write(p.arg(1),self.rx[:n])
         self.rx=self.rx[n:]
         return n
@@ -150,7 +174,7 @@ class Gateway:
             return 1
         def attributes(p,t):
             return 0x80 if p.wstr(p.arg(0))==APP+'qml\\main.qml' else arm.INVALID
-        arm.CALLS.update(socket=self.socket,connect=self.connect,send=self.send,recv=self.receive,
+        arm.CALLS.update(GetTickCount=self.clock,socket=self.socket,connect=self.connect,send=self.send,recv=self.receive,
                          select=self.select,getsockopt=self.option,closesocket=self.close,
                          GetDiskFreeSpaceExW=disk,GetFileAttributesW=attributes)
         arm.STARTS.insert(0,('?setProperty@',self.prop))
@@ -194,15 +218,24 @@ def run(cpu,tmp,exe,gateway):
             ('success',4,0,14,15),('blocked',5,10013,0,0),('denied',7,4,0,0),
             ('timeout',6,0,0,0),('invalid',8,0,1,0),('route_nack',10,6,1,1),
             ('disconnect',5,0,1,0),('security',7,51,1,1),('cancel',9,0,0,0),
+            ('stop_active',9,0,2,2),('hide_active',9,0,2,2),('deadline',6,12,12,12),
+            ('no_readings',4,0,14,15),('bad_status',8,0,1,0),('many',4,0,14,46),
+            ('pending',4,0,14,15),
             ('hidden',9,0,0,0),('partial',4,0,14,15),('fragmented',4,0,14,15)]:
         gateway.reset(mode)
         attempts=gateway.attempts
         emit('scanAsked')
         if mode=='cancel': emit('cancelAsked')
         if mode=='hidden': layout(2)
+        if mode in ('stop_active','hide_active'):
+            unit.run(5,until=lambda:len(gateway.queries)>=2 and thread.inside=='exec')
+            assert prop['phase']==3 and gateway.open and len(gateway.queries)==2
+            if mode=='stop_active': emit('cancelAsked')
+            else: layout(2)
+            unit.run(0.55)
         unit.run(38,until=lambda:prop.get('phase',0)>=4 and thread.inside=='exec')
         assert prop.get('phase')==phase and prop['detail']==detail,(mode,prop,unit.log[-5:])
-        assert len(gateway.queries)==queries and gateway.attempts==attempts+1
+        assert len(gateway.queries)==queries and gateway.attempts==attempts+1,(mode,gateway.queries)
         assert gateway.closed==gateway.attempts and not gateway.open
         actual=[]
         fields={}
@@ -210,15 +243,21 @@ def run(cpu,tmp,exe,gateway):
             fields[key]=val
             if key=='serial': actual.append((fields['slotIndex'],fields['kind'],fields['payload'],fields['flags']))
         assert len(actual)==events,(mode,actual)
-        if mode in ('success','fragmented','partial'):
+        if mode in ('success','fragmented','partial','pending','many','no_readings'):
             expected=[(0,1,0x030100,9)]+[(i,2,int(i==0),0) for i in range(6)]
             expected += [(i+6,5,int(row[2],16),0) for i,row in enumerate(VALUES)]
             if mode=='partial':
                 expected[4]=(3,3,49,0)
                 expected[8]=(7,3,49,0)
+            if mode=='many':
+                expected=[(0,1,0x030000+(j<<8),9) for j in range(1,33)]+[(0,2,33,0)]+expected[2:]
+            if mode=='no_readings':
+                expected[7:]=[(i,3,49,0) for i in range(6,14)]
             assert actual==expected,(mode,actual)
+        if mode=='pending': assert gateway.delay==10600
+        if mode=='deadline': assert 30000<=gateway.ms<30500
         if mode=='fragmented': assert gateway.alive
-        if mode=='hidden': layout(4)
+        if mode in ('hidden','hide_active'): layout(4)
         proc.check_all()
         cases[mode]=dict(phase=phase,detail=detail,queries=queries,events=events)
         traces[mode]=gateway.trace
