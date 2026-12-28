@@ -6,13 +6,13 @@
     {
       "id": "0x000000B7",
       "name": "Borealis",
-      "version": "0.1.1",
-      "versionCode": 101,
+      "version": "0.1.2",
+      "versionCode": 102,
       "summary": "Experimental read-only diagnostics. Parked use only. Built-in gateway access unverified.",
       "author": "wasprocker",
-      "url": "packages/0x000000B7-0.1.1.zip",
-      "size": 52985,
-      "sha256": "808f127edd0c4f415cdbadf1bb6c91a6d9591f190e2154335d475860319edbe5",
+      "url": "packages/0x000000B7-0.1.2.zip",
+      "size": 53015,
+      "sha256": "4a4318d93efb8cf63e5442dae299ee43d4d2c54c2cc130f80bbfc828fc6f08c8",
       "ihu": [
         "3.0"
       ]
