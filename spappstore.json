@@ -6,13 +6,13 @@
     {
       "id": "0x000000B7",
       "name": "Pontus Diagnostics",
-      "version": "0.2.0",
-      "versionCode": 200,
+      "version": "0.2.1",
+      "versionCode": 201,
       "summary": "Experimental read-only diagnostics. Parked use only. Built-in gateway access unverified.",
       "author": "wasprocker",
-      "url": "packages/0x000000B7-0.2.0.zip",
-      "size": 53089,
-      "sha256": "c1b5f5b63209c258a16266d4a69962357bf77ac76bd77ddadfbc117f700662cd",
+      "url": "packages/0x000000B7-0.2.1.zip",
+      "size": 53324,
+      "sha256": "656227de6949d54656530dd9495ad5160924b92aa093e4e00d12030190fa843f",
       "ihu": [
         "3.0"
       ]
