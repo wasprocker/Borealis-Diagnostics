@@ -1,14 +1,14 @@
 {
   "format": 1,
   "name": "Pontus Diagnostics",
-  "discoverable": false,
+  "discoverable": true,
   "apps": [
     {
       "id": "0x000000B7",
       "name": "Pontus Diagnostics",
       "version": "0.2.1",
       "versionCode": 201,
-      "summary": "Experimental read-only diagnostics. Parked use only. Built-in gateway access unverified.",
+      "summary": "Read-only fault codes and eight readings for Sensus IHU 3.0. Experimental, simulator tested only. Vehicle access unverified. Parked use only.",
       "author": "wasprocker",
       "url": "packages/0x000000B7-0.2.1.zip",
       "size": 53324,

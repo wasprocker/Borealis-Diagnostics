@@ -2,9 +2,15 @@
 
 Experimental, stand-alone read-only Sensus tile for IHU 3.0. No dongle, phone, laptop, cloud login or background service. **Untested in a vehicle.** This project is independent of Volvo and V-Tool. Unofficial software can damage a head unit. Bench testing is recommended before vehicle use.
 
-## Test build
+## Find the test build in SPAppstore
 
-For an existing, working Homebrew installation only. In Repositories, add `wasprocker/Borealis-Diagnostics` or refresh it if already added. Check for **Pontus Diagnostics**, ID `0x000000B7`. Homebrew checks both package ID and name. If the previous Borealis 0.1.x test tile is installed, remove that tile in Installed before installing the renamed build. Cancel if the ID belongs to an unrelated app. The repository address stays the same. The index is public and excluded from Discover. No firmware or Homebrew update is included. The [Homebrew author](https://github.com/aaayd/SPAppstore) warns about restart loops on IHU 3.0/3.1 with old releases (1.1.3 and earlier).
+For an existing, working [SPAppstore (Homebrew)](https://github.com/aaayd/SPAppstore) installation on Volvo Sensus IHU 3.0.
+
+1. Open **Repositories → Discover** and search for **Pontus Diagnostics**. Choose the repository by **wasprocker** and tap **Add**. Use **All** if the repository is already in your list.
+2. If search has not indexed the repository yet, use **Repositories → Add repository** and enter `wasprocker/Pontus-Diagnostics`.
+3. Open **Apps** and look for **Pontus Diagnostics**. Verify the owner and package ID `0x000000B7`. Cancel if the ID belongs to an unrelated app.
+
+This repository is public and listed for discovery. The package contains no firmware or Homebrew update. The [Homebrew author](https://github.com/aaayd/SPAppstore) warns about restart loops on IHU 3.0/3.1 with old releases (1.1.3 and earlier).
 
 Only use while parked. Opening the tile reads local uptime and HDD3 free space. **Scan car** asks for parking confirmation before a single pass, limited to 30 seconds. Stop cancels the connection. Scanning stops when hidden. There is no motion interlock. Stop if a warning appears. Results are snapshots, kept in memory until a new scan or process exit. Do not rely on this tool for safety or repair decisions.
 

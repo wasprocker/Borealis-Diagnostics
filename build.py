@@ -1,4 +1,4 @@
-"""Build the standalone CE7 ARM tile and an unlisted Homebrew repository."""
+"""Build the standalone CE7 ARM tile and its public SPAppstore index."""
 import json, shutil, subprocess, sys
 from pathlib import Path
 from PIL import Image, ImageDraw
@@ -90,11 +90,12 @@ def publish_folder():
         subprocess.check_call([sys.executable,str(vendor/'tools/repo-tool.py'),*map(str,args)])
     repo.mkdir(exist_ok=True)
     index=repo/'spappstore.json'
-    index.write_text(json.dumps(dict(format=1,name="Pontus Diagnostics",discoverable=False,apps=[])),encoding='utf-8')
-    tool('add',repo,pkg)
+    index.write_text(json.dumps(dict(format=1,name="Pontus Diagnostics",discoverable=True,apps=[])),encoding='utf-8')
+    tool('add',repo,pkg,'--summary','Read-only fault codes and eight readings for Sensus IHU 3.0. Experimental, simulator tested only. Vehicle access unverified. Parked use only.')
     tool('check',repo,'--offline')
     data=json.loads(index.read_text(encoding='utf-8'))
-    assert data['discoverable'] is False and data['apps'][0]['ihu']==['3.0']
+    assert data['discoverable'] is True and data['apps'][0]['ihu']==['3.0']
+    assert 'spappstore' in (root/'README.md').read_text(encoding='utf-8').lower()
     assert data['apps'][0]['name']==cfg['ApplicationName']=='Pontus Diagnostics'
     print('Homebrew repository:',repo)
 
