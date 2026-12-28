@@ -39,7 +39,7 @@ function memoryResult(count,notRun) {
 }
 function message(phase,detail) {
     var states=["Ready to read","Connecting to gateway","Requesting access","Reading modules","Scan finished",
-        "Connection unavailable","No response in time","Access refused","Unexpected response","Scan stopped","Route rejected"]
+        "Connection unavailable","No response in time","Access refused","Unexpected response","Scan stopped","Route rejected","DoIP header rejected"]
     return states[phase] || "Unavailable"
 }
 function note(phase,detail,done,samples,step,i) {
@@ -51,10 +51,12 @@ function note(phase,detail,done,samples,step,i) {
     if(phase===5 && detail===0) return at+"   /   Connection closed."
     if(phase===5 && detail===-1) return "Head unit timer unavailable."
     if(phase===5 && detail===-2) return "TCP connection failed."
+    if(phase===5 && detail===-3) return at+"   /   Send stopped."
     if(phase===5) return at+"   /   "+(detail===10013?"Access denied (10013)":detail===10061?"Refused (10061)":"Socket error "+detail)
     if(phase===6) return at+" timed out. Results may be incomplete."
     if(phase===7 || phase===10) return at+"   /   "+(phase===10?"DoIP NACK":step===3?"UDS NRC":"Routing reply")+" 0x"+hex(detail,2)
     if(phase===8) return at+"   /   Invalid response. Scan stopped."
     if(phase===9) return "Stopped at "+at+". Unread items are unknown."
+    if(phase===11) return at+"   /   Header NACK 0x"+hex(detail,2)
     return "Incomplete scan. Unread modules are unknown."
 }

@@ -22,7 +22,8 @@ inline int priorityOf(Octet status) {
     if(status&0x20) return 4;
     return NOT_RUN;
 }
-enum Result { Invalid, WaitMore, Pending, Alive, RouteOK, Denied, Negative, Codes, Reading, Rejected };
+enum Result { Invalid, WaitMore, Pending, Alive, RouteOK, Denied, Negative, Codes, Reading, Rejected, HeaderNack };
+enum { ROUTE_SIZE=19 };
 inline unsigned word(const Octet *p) { return (p[0]<<8)|p[1]; }
 inline void put(Octet *p,unsigned v) { p[0]=(Octet)(v>>8); p[1]=(Octet)v; }
 inline int frameSize(const Octet *p) {
@@ -30,14 +31,16 @@ inline int frameSize(const Octet *p) {
     return 8+word(p+6);
 }
 // -1 means standard routing activation. -2 means reply to an alive check.
-inline int request(int i,Octet *out) {
+template<unsigned N> inline int request(int i,Octet (&out)[N]) {
+    static_assert(N>=ROUTE_SIZE,"packet buffer too short");
     if(i < -2 || i>=COUNT) return 0;
-    for(int k=0;k<15;k++) out[k]=0;
+    for(int k=0;k<ROUTE_SIZE;k++) out[k]=0;
     out[0]=2; out[1]=253;
     put(out+2,i==-1?5:i==-2?8:0x8001);
-    put(out+6,i==-2?2:7); put(out+8,0x0E80);
+    // Default activation, including the optional four-byte OEM field, all zero.
+    put(out+6,i==-2?2:i==-1?11:7); put(out+8,0x0E80);
     if(i==-2) return 10;
-    if(i==-1) return 15;
+    if(i==-1) return ROUTE_SIZE;
     put(out+10,plan[i].module);
     out[12]=plan[i].did?0x22:0x19;
     put(out+13,plan[i].did?plan[i].did:0x02FF);
@@ -47,6 +50,7 @@ inline Result parse(int i,const Octet *p,int n,int &value) {
     value=0;
     if(i < -1 || i>=COUNT || n<8 || frameSize(p)!=n) return Invalid;
     int type=word(p+2); p+=8; n-=8;
+    if(type==0 && n==1) { value=p[0]; return HeaderNack; }
     if(type==7 && !n) return Alive;
     if(i<0) {
         if(type!=6 || (n!=9 && n!=13) || word(p)!=0x0E80) return Invalid;

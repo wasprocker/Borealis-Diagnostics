@@ -28,7 +28,14 @@ int main() {
     }
     puts("Pass: 65536 status/mask combinations and 2034 DTC frame lengths");
     assert(request(-3,b)==0 && request(COUNT,b)==0);
-    assert(request(-1,b)==15 && word(b+2)==5 && word(b+8)==0xE80);
+    assert(request(-1,b)==19 && word(b+2)==5 && word(b+8)==0xE80);
+    assert(frameSize(b)==19);
+    for(int k=10;k<19;k++) assert(b[k]==0);
+    put(b+2,0); put(b+6,1); b[8]=4;
+    assert(parse(-1,b,9,v)==HeaderNack && v==4);
+    assert(request(-1,b)==19);
+    put(b+2,6); put(b+6,13); b[12]=16;
+    assert(parse(-1,b,21,v)==RouteOK);
     put(b+2,6); put(b+6,9); b[12]=16;
     assert(parse(-1,b,17,v)==RouteOK);
     b[12]=4; assert(parse(-1,b,17,v)==Denied && v==4);

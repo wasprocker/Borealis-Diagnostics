@@ -1,6 +1,6 @@
 # Pontus Diagnostics
 
-Experimental, stand-alone read-only Sensus tile for IHU 3.0. No dongle, phone, laptop, cloud login or background service. **Untested in a vehicle.** This project is independent of Volvo and V-Tool. Unofficial software can damage a head unit. Bench testing is recommended before vehicle use.
+Experimental, stand-alone read-only Sensus tile for IHU 3.0. No dongle, phone, laptop, cloud login or background service. **Vehicle diagnostics remain unverified.** This project is independent of Volvo and V-Tool. Unofficial software can damage a head unit. Bench testing is recommended before vehicle use.
 
 ## Find the test build in SPAppstore
 
@@ -15,6 +15,10 @@ This repository is public and listed for discovery. The package contains no firm
 Only use while parked. Opening the tile reads local uptime and HDD3 free space. **Scan car** asks for parking confirmation before a single pass, limited to 30 seconds. Stop cancels the connection. Scanning stops when hidden. There is no motion interlock. Stop if a warning appears. Results are snapshots, kept in memory until a new scan or process exit. Do not rely on this tool for safety or repair decisions.
 
 ## What to expect
+
+Version 0.3.3 uses the 11-byte form of the standard routing activation payload, with an all-zero optional field, following the first request in [OpenIHU Diagnostics](https://github.com/aaayd/OpenIHU-Diagnostics/blob/main/core/link/doip.c). The previous build used the 7-byte form. Only one request is made per scan. Changing its length is a compatibility test. It does not grant access.
+
+The [System screen](preview/routing.png) shows the request bytes accepted by the local socket (TX, including the 8-byte header), bytes received during routing (RX), and elapsed milliseconds. TX does not confirm delivery. Zero RX means the app read no reply bytes. A closed connection alone gives no reason for closure. A negative reply stops the scan. Counters stay in memory and reset on the next scan.
 
 - The app makes one normal TCP connection to the proposed built-in DoIP endpoint. Direct diagnostics from the IHU to the VCM have **not** been established. A refused, blocked or timed-out connection is a useful test outcome. Record the displayed phase and numeric error. No alternate routes, firewall changes, discovery scans, or authentication attempts.
 - If routing is accepted, the app requests DTCs from engine, transmission, central electronics, driver display, climate and brake modules. It shows raw three-byte UDS identifiers and [status flags](https://uds.readthedocs.io/en/latest/pages/knowledge_base/dtc.html). Records that only say a test has not completed (0x10, 0x40 or 0x50) are counted separately. Incomplete tests do not establish that a module is healthy.

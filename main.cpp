@@ -21,14 +21,27 @@ class Reader : public QObject {
     int clockId, index, received, needed, sent, length, serial;
     bool opening, ready;
     unsigned began, since, gap, last, limit;
-    Octet rx[MAX_FRAME], tx[15];
+    Octet rx[MAX_FRAME], tx[ROUTE_SIZE];
+    unsigned routeStart;
+    bool routing;
+    int routeTx,routeRx;
     unsigned wsa[128];
     void prop(const char *name,int v) { root->setProperty(name,QVariant(v)); }
     void post(int kind,int val,int flags=0) {
         prop("slotIndex",index); prop("payload",val); prop("flags",flags);
         prop("kind",kind); prop("serial",++serial);
     }
+    void endRoute() {
+        if(!routing) return;
+        routing=false;
+        prop("routeTx",routeTx); prop("routeRx",routeRx);
+        prop("routeMs",(int)(GetTickCount()-routeStart));
+    }
+    void beginRoute(unsigned now) {
+        routing=true; routeStart=now; prop("phase",2);
+    }
     void finish(int state,int detail=0) {
+        endRoute();
         if(clockId) killTimer(clockId);
         clockId=0;
         if(sock!=(SOCKET)-1) closesocket(sock);
@@ -55,7 +68,8 @@ class Reader : public QObject {
         switch(r) {
         case Invalid: finish(8); break;
         case Denied: finish(7,value); break;
-        case RouteOK: prop("phase",3); advance(); break;
+        case HeaderNack: finish(11,value); break;
+        case RouteOK: endRoute(); prop("phase",3); advance(); break;
         case WaitMore: break;
         case Pending: since=GetTickCount(); limit=5000; break;
         case Alive: queue(-2); break;
@@ -95,13 +109,14 @@ protected:
             int err=0,len=sizeof(err);
             if(getsockopt(sock,0xffff,0x1007,(char*)&err,&len)) { failSocket(); return; }
             if(ex.fd_count || err || !wr.fd_count) { finish(5,err?err:-2); return; }
-            opening=false; since=now; prop("phase",2);
+            opening=false; since=now; beginRoute(now);
         }
         if(now-last<gap) return;
         if(sent<length) {
             int n=send(sock,(const char*)tx+sent,length-sent,0);
             if(n<0) { ioError(); return; }
-            if(!n) { finish(5,0); return; }
+            if(!n) { finish(5,-3); return; }
+            if(routing && length==ROUTE_SIZE) routeTx+=n;
             sent+=n; return;
         }
         // Drain short reads without letting one socket monopolize the GUI.
@@ -109,6 +124,7 @@ protected:
             int n=recv(sock,(char*)rx+received,needed-received,0);
             if(n<0) { ioError(); return; }
             if(!n) { finish(5,0); return; }
+            if(routing) routeRx+=n;
             received+=n;
             if(received<needed) continue;
             if(needed==8) {
@@ -120,7 +136,7 @@ protected:
         }
     }
 public:
-    Reader(QObject *o):QObject(0),root(o),sock((SOCKET)-1),clockId(0),serial(0),ready(false) {}
+    Reader(QObject *o):QObject(0),root(o),sock((SOCKET)-1),clockId(0),serial(0),ready(false),routing(false) {}
     const QMetaObject *metaObject() const override { return qobject_meta_import; }
     void stop() { if(clockId) finish(9); }
     void local() {
@@ -131,6 +147,8 @@ public:
     void start() {
         if(clockId) return;
         local();
+        routeTx=routeRx=0;
+        prop("routeTx",0); prop("routeRx",0); prop("routeMs",-1);
         prop("phase",1); prop("detail",0); prop("progress",-1);
         if(!ready) {
             int err=WSAStartup(0x0202,wsa);
@@ -151,8 +169,8 @@ public:
             int err=WSAGetLastError();
             if(err!=10035) { finish(5,err); return; }
         }
-        if(!opening) prop("phase",2);
         index=-1; queue(index); since=began=last=GetTickCount(); gap=0; limit=3500;
+        if(!opening) beginRoute(began);
         clockId=startTimer(50,Qt::CoarseTimer);
         if(!clockId) finish(5,-1);
     }

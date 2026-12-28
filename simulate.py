@@ -26,7 +26,7 @@ NAME = 'Pontus Diagnostics'
 EXE = 'PontusDiagnostics.exe'
 APP = '\\HDD3\\Qt\\0x000000B7\\app\\'
 TESTER = b'\x0e\x80'
-ROUTE = TESTER + bytes(5)
+ROUTE = TESTER + bytes(9)
 # Independent fixtures, not derived from the app's query table.
 MODULES = ['1630','1632','1a01','1801','1a11','1631']
 VALUES = [('1a01','40cd','0134'),('1a01','4028','02f1'),('1a01','417e','7e'),
@@ -97,6 +97,7 @@ class Gateway:
     def send(self,p,t):
         assert self.open and p.arg(0)==41
         if self.mode=='send_error': return arm.sock_fail(p,10054)
+        if self.mode=='send_zero': return 0
         if self.mode=='fragmented' and self.tx and not self.backpressure:
             self.backpressure=True
             return arm.sock_fail(p,10035)
@@ -104,7 +105,7 @@ class Gateway:
         self.tx+=bytes(p.uc.mem_read(p.arg(1),count))
         if len(self.tx)<8: return count
         ver,inv,kind,n=struct.unpack('>BBHI',self.tx[:8])
-        assert (ver,inv)==(2,253) and n<=7 and len(self.tx)<=n+8
+        assert (ver,inv)==(2,253) and n==(11 if kind==5 else 2 if kind==8 else 7) and len(self.tx)<=n+8
         if len(self.tx)==n+8:
             body,self.tx=self.tx[8:],b''
             self.respond(kind,body)
@@ -113,9 +114,16 @@ class Gateway:
     def respond(self,kind,data):
         if kind==5:
             assert not self.routed and data==ROUTE
+            if self.mode=='route_close': return
+            if self.mode=='route_partial':
+                self.rx+=frame(6,TESTER+bytes(7))[:5]
+                return
+            if self.mode=='header_nack':
+                self.rx+=frame(0,bytes([4]))
+                return
             if self.mode=='timeout': return
             self.routed=self.mode!='denied'
-            self.rx+=frame(6,TESTER+b'\x10\x01'+bytes([16 if self.routed else 4])+bytes(4))
+            self.rx+=frame(6,TESTER+b'\x10\x01'+bytes([16 if self.routed else 4])+bytes(8 if self.mode=='fragmented' else 4))
             return
         if kind==8:
             assert self.routed and self.mode=='fragmented' and data==TESTER
@@ -173,6 +181,7 @@ class Gateway:
 
     def receive(self,p,t):
         assert self.open and p.arg(0)==41
+        if self.mode in ('route_close','route_partial') and not self.rx: return 0
         if self.mode=='disconnect' and self.queries: return 0
         if self.mode=='read_error' and self.queries: return arm.sock_fail(p,10054)
         if not self.rx: return arm.sock_fail(p,10035)
@@ -257,6 +266,8 @@ def run(cpu,tmp,exe,gateway):
             ('immediate',4,0,14,15),('range',4,0,14,15),('untested',4,0,14,14),
             ('priority',4,0,14,46),
             ('short_cabin',8,0,12,12),('short_service',8,0,13,13),
+            ('route_close',5,0,0,0),('route_partial',5,0,0,0),
+            ('header_nack',11,4,0,0),('send_zero',5,-3,0,0),
             ('hidden',9,0,0,0),('partial',4,0,14,15),('fragmented',4,0,14,15)]:
         gateway.reset(mode)
         attempts=gateway.attempts
@@ -302,7 +313,16 @@ def run(cpu,tmp,exe,gateway):
         if mode=='fragmented': assert gateway.alive and gateway.backpressure
         if mode in ('hidden','hide_active'): layout(4)
         proc.check_all()
-        cases[mode]=dict(phase=phase,detail=detail,queries=queries,events=events)
+        tx,rx=prop['routeTx'],prop['routeRx']
+        ms=ctypes.c_int32(prop['routeMs']).value
+        if mode in ('blocked','tcp_timeout','tcp_refused','tcp_unknown','cancel','hidden'):
+            assert (tx,rx,ms)==(0,0,-1),(mode,tx,rx,ms)
+        else:
+            assert tx==(0 if mode in ('send_zero','send_error') else 19),(mode,tx)
+            assert rx==dict(send_zero=0,send_error=0,route_close=0,route_partial=5,timeout=0,
+                           header_nack=9,fragmented=21).get(mode,17),(mode,rx)
+            assert ms>=0
+        cases[mode]=dict(phase=phase,detail=detail,queries=queries,events=events,routeTx=tx,routeRx=rx,routeMs=ms)
         traces[mode]=gateway.trace
         print('PASS',cpu,mode,cases[mode],flush=True)
     if cpu=='3.0':

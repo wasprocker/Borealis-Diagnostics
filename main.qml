@@ -27,9 +27,13 @@ Item {
     property int samples: 0
     property int notRun: 0
     property int step: 0
+    property int routeTx: 0
+    property int routeRx: 0
+    property int routeMs: -1
+    property string routeStats: routeMs<0?(step===2 && busy?"Waiting for reply":"No routing data"):"TX "+routeTx+"/19 B    RX "+routeRx+" B    "+routeMs+" ms"
     property bool previous: false
     property bool listLimited: total>listed
-    property string stageNote: D.note(phase,detail,done,samples,step,progress)
+    property string stageNote: phase===5 && detail===0 && step===2?"Routing closed    /    "+routeStats:D.note(phase,detail,done,samples,step,progress)
     property string summary: !canScan?"Waiting for Sensus":(phase===4 && incomplete)?"Partial results":(phase===4 && listLimited)?"Code list limited":(phase===4 && notRun)?"Tests incomplete":D.message(phase,detail)
     property bool confirm: false
     property bool busy: phase>0 && phase<4
@@ -204,7 +208,10 @@ Item {
                 Column {
                     visible: tab===3; width: parent.width; spacing: 15
                     Text { height: 4; text: "" }
-                    Text { font.pixelSize: 24; color: ink; text: "Head unit    /    Pontus Diagnostics 0.3.2" }
+                    Text { font.pixelSize: 24; color: ink; text: "Head unit    /    Pontus Diagnostics 0.3.3" }
+                    Text { font.pixelSize: 21; color: ink; text: "Gateway routing    /    "+unit.routeStats }
+                    Text { font.pixelSize: 20; color: dim; width: parent.width; wrapMode: Text.Wrap
+                        text: "TX counts request bytes accepted by Sensus. RX counts bytes received during routing. Only an accepted reply starts module reads." }
                     Text { font.pixelSize: 21; color: dim; text: "Uptime    "+(uptime<0?"Unknown":uptime+" min")+"       HDD3 free    "+(freeMB<0?"Unknown":freeMB+" MB") }
                     Text { width: parent.width; font.pixelSize: 20; color: dim; wrapMode: Text.Wrap
                         text: "DoIP   /   198.18.32.1   /   TCP 13400\nAccess from this head unit is unverified. A failed connection says nothing about the health of the car.\n\nNRC means a module refused a request. Unread means no valid result. No data leaves the car." }
