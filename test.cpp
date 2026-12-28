@@ -10,6 +10,32 @@ int main() {
     assert(priorityOf(0x02)<priorityOf(0x20));
     Octet b[MAX_FRAME]={};
     int v=0;
+    assert(sizeof(powerRequest)==8 && word(powerRequest+2)==0x4003 && frameSize(powerRequest)==8);
+    Octet power[10]={2,253,0x40,4,0,0,0,1,1,0};
+    for(int n=0;n<=10;n++) assert(parseCheck(false,power,n,v)==(n==9?PowerReady:CheckInvalid));
+    for(int i=0;i<256;i++) {
+        power[8]=(Octet)i;
+        assert(parseCheck(false,power,9,v)==(i<=2?i:CheckInvalid) && v==0);
+    }
+    put(power+2,0); power[8]=1;
+    assert(parseCheck(false,power,9,v)==CheckNack && v==1);
+    assert(parseCheck(true,power,9,v)==CheckNack && v==1);
+    put(power+2,0x4003); assert(parseCheck(false,power,9,v)==CheckInvalid);
+    put(power+2,0x4004); power[7]=2; assert(parseCheck(false,power,9,v)==CheckInvalid);
+    power[7]=1; power[1]=0; assert(parseCheck(false,power,9,v)==CheckInvalid);
+    assert(sizeof(entityRequest)==8 && word(entityRequest+2)==0x4001 && frameSize(entityRequest)==8);
+    Octet entity[16]={2,253,0x40,2,0,0,0,3,0,2,1};
+    for(int n=0;n<=16;n++) assert(parseCheck(true,entity,n,v)==(n==11?0:CheckInvalid));
+    assert(parseCheck(false,entity,11,v)==CheckInvalid);
+    entity[7]=7; entity[8]=1;
+    for(int max=0;max<256;max++) for(int used=0;used<256;used++) {
+        entity[9]=(Octet)max; entity[10]=(Octet)used;
+        bool ok=max>0 && used<=max;
+        assert(parseCheck(true,entity,15,v)==(ok?1:CheckInvalid));
+        assert(v==(ok?(max<<8)+used:0));
+    }
+    entity[8]=2; assert(parseCheck(true,entity,15,v)==CheckInvalid);
+    puts("Pass: DoIP power mode and entity status, lengths, ranges and negative replies");
     Octet sample[MAX_FRAME]={2,253,0x80,1,0,0,0,11,0x16,0x30,0x0e,0x80,0x59,2,0,1,2,3,0};
     for (int mask=0;mask<=255;mask++) {
         sample[14]=(Octet)mask;

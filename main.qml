@@ -27,17 +27,39 @@ Item {
     property int samples: 0
     property int notRun: 0
     property int step: 0
+    property int tcpMs: -1
+    property int powerState: -1
+    property int powerDetail: 0
+    property int powerMs: -1
+    property int entityState: -1
+    property int entityDetail: 0
+    property int entityMs: -1
+    property bool checking: powerState===-2 || entityState===-2
+    function checkText(state,code,entity) {
+        if(state===-1) return "Not run"
+        if(state===-2) return "Checking..."
+        if(state===-3) return "No reply"
+        if(state===-4) return code===-1?"Send failed":"Socket error "+code
+        if(state===-5) return "Invalid reply"
+        if(state===-6) return "Stopped"
+        if(state===-7) return "DoIP NACK 0x"+D.hex(code,2)
+        if(entity) return (state===0?"Gateway":"Node")+"   /   "+(code&255)+" of "+(code>>8)+" in use"
+        return state===0?"Not ready":state===1?"Ready":"Not supported"
+    }
+    property string powerLabel: checkText(powerState,powerDetail,false)
+    property string entityLabel: checkText(entityState,entityDetail,true)
     property int routeTx: 0
     property int routeRx: 0
     property int routeMs: -1
     property string routeStats: routeMs<0?(step===2 && busy?"Waiting for reply":"No routing data"):"TX "+routeTx+"/19 B    RX "+routeRx+" B    "+routeMs+" ms"
     property bool previous: false
     property bool listLimited: total>listed
-    property string stageNote: phase===5 && detail===-4 ? "Closed before send    /    "+routeStats :
+    property string stageNote: checking ? (powerState===-2?"Checking diagnostic power mode":"Checking DoIP connection capacity") :
+                               phase===5 && detail===-4 ? "TCP   /   Closed before send    /    "+routeStats :
                                phase===8 && detail===-5 ? "Data before send    /    "+routeStats :
-                               phase===5 && detail===0 && step===2 ? "Closed after send    /    "+routeStats :
+                               phase===5 && detail===0 && step===2 ? "TCP   /   Closed after send    /    "+routeStats :
                                D.note(phase,detail,done,samples,step,progress)
-    property string summary: !canScan?"Waiting for Sensus":(phase===4 && incomplete)?"Partial results":(phase===4 && listLimited)?"Code list limited":(phase===4 && notRun)?"Tests incomplete":D.message(phase,detail)
+    property string summary: !canScan?"Waiting for Sensus":checking?"Checking gateway":phase===5 && powerState!==-1?"Module scan unavailable":(phase===4 && incomplete)?"Partial results":(phase===4 && listLimited)?"Code list limited":(phase===4 && notRun)?"Tests incomplete":D.message(phase,detail)
     property bool confirm: false
     property bool busy: phase>0 && phase<4
     property bool canScan: nativeReady===1 && (layoutState===3 || layoutState===4)
@@ -80,6 +102,10 @@ Item {
     onPhaseChanged: {
         if(phase>0 && phase<4) step=phase
         if(phase>=4) stamp=Qt.formatDateTime(new Date(),"dd MMM  hh:mm")
+        if(phase===5 && powerState!==-1) {
+            tab=3
+            scroll.cancelFlick(); scroll.contentY=0
+        }
     }
     onSerialChanged: {
         var i=slotIndex, val, tone
@@ -209,18 +235,34 @@ Item {
                     }
                 }
                 Column {
-                    visible: tab===3; width: parent.width; spacing: 15
+                    visible: tab===3; width: parent.width; spacing: 9
                     Text { height: 4; text: "" }
-                    Text { font.pixelSize: 24; color: ink; text: "Head unit    /    Pontus Diagnostics 0.3.4" }
-                    Text { font.pixelSize: 21; color: ink; text: "Gateway routing    /    "+unit.routeStats }
-                    Text { font.pixelSize: 20; color: dim; width: parent.width; wrapMode: Text.Wrap
-                        text: phase===5 && detail===-4 ? "The connection closed before the app sent anything. No modules were queried." :
-                              phase===8 && detail===-5 ? "Unexpected data arrived before the request. The app stopped without sending anything." :
-                              phase===5 && detail===0 && step===2 && routeRx===0 ? "Sensus accepted the request for sending. No reply was read. The cause is unknown. No modules were queried." :
-                              "TX counts bytes accepted by Sensus. RX counts bytes read. Routing time includes a 150 ms check before sending." }
-                    Text { font.pixelSize: 21; color: dim; text: "Uptime    "+(uptime<0?"Unknown":uptime+" min")+"       HDD3 free    "+(freeMB<0?"Unknown":freeMB+" MB") }
-                    Text { width: parent.width; font.pixelSize: 20; color: dim; wrapMode: Text.Wrap
-                        text: "DoIP   /   198.18.32.1   /   TCP 13400\nAccess from this head unit is unverified. A failed connection says nothing about the health of the car.\n\nNRC means a module refused a request. Unread means no valid result. No data leaves the car." }
+                    Text { font.pixelSize: 22; color: ink; text: "Pontus Diagnostics 0.3.5    /    198.18.32.1    /    13400" }
+                    Repeater {
+                        model: 4
+                        Rectangle {
+                            width: body.width; height: panel.small?45:53; radius: 7; color: "#152735"
+                            property int elapsed: [unit.tcpMs,unit.routeMs,unit.powerMs,unit.entityMs][index]
+                            property string result: [
+                                unit.tcpMs>=0?"Opened":unit.step===1?(unit.busy?"Opening...":unit.phase===9?"Stopped":"Did not open"):"Not run",
+                                unit.powerState!==-1?(unit.routeTx?"Closed after send":"Closed before send"):
+                                    unit.step===3?"Accepted":unit.step!==2?"Not run":unit.busy?"Waiting...":unit.phase===7?"Refused":unit.phase===9?"Stopped":"No activation",
+                                unit.powerLabel,unit.entityLabel][index]
+                            Text { x: 13; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 19; color: dim
+                                text: ["TCP connection","TCP routing","UDP power mode","UDP capacity"][index] }
+                            Text { x: 222; width: parent.width-338; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter
+                                font.pixelSize: 20; color: ink; text: parent.result }
+                            Text { anchors.right: parent.right; anchors.rightMargin: 13; anchors.verticalCenter: parent.verticalCenter
+                                font.pixelSize: 18; color: dim; text: parent.elapsed<0?"":parent.elapsed+" ms" }
+                        }
+                    }
+                    Text { font.pixelSize: 19; color: dim; text: "TCP routing    /    "+unit.routeStats }
+                    Text { font.pixelSize: 19; color: dim; width: parent.width; wrapMode: Text.Wrap
+                        text: powerState!==-1 ? "TCP closed without a reply. No modules were queried. UDP status alone cannot confirm module access." :
+                              "If TCP closes without a reply, the app checks diagnostic readiness and connection capacity over UDP." }
+                    Text { font.pixelSize: 19; color: dim; text: "Uptime    "+(uptime<0?"Unknown":uptime+" min")+"       HDD3 free    "+(freeMB<0?"Unknown":freeMB+" MB") }
+                    Text { width: parent.width; font.pixelSize: 18; color: dim; wrapMode: Text.Wrap
+                        text: "Times include polling delays. Unread means no valid result. No data leaves the car." }
                 }
             }
         }
@@ -254,7 +296,7 @@ Item {
                 anchors.centerIn: parent; width: parent.width-84; spacing: 18
                 Text { color: ink; font.pixelSize: 30; font.bold: true; text: "Is the car parked?" }
                 Text { color: dim; width: parent.width; font.pixelSize: 22; wrapMode: Text.Wrap
-                    text: "Experimental read-only scan. Keep the vehicle stationary. Stop if a warning appears. This app cannot detect motion." }
+                    text: "Read-only scan. If TCP closes silently, up to two UDP status checks follow. Stay parked. Stop if a warning appears. No motion detection." }
                 Row {
                     spacing: 16
                     Repeater {

@@ -16,9 +16,18 @@ Only use while parked. Opening the tile reads local uptime and HDD3 free space. 
 
 ## What to expect
 
-Version 0.3.4 checks the connected socket after a short pause (at least 150 ms) before sending the activation request. [Closed before send](preview/before-send.png) means no application bytes were sent. Unexpected data or a socket error at this point also ends the scan without sending. [Closed after send](preview/routing.png) describes when the app observed a close. It cannot establish why the connection closed. The displayed time includes the pause and the app checks the socket at roughly 50 ms intervals.
+Version 0.3.5 groups four connection checks under **Scan car**. If TCP closes without a reply before or just after the activation request, the app opens **System** automatically after checking the two UDP status messages. A photo of that screen shows all four outcomes. No adapter is required to run the checks.
 
-As in 0.3.3, the app uses the 11-byte routing activation payload with an all-zero optional field, following the first request in [OpenIHU Diagnostics](https://github.com/aaayd/OpenIHU-Diagnostics/blob/main/core/link/doip.c). Only one request is attempted per scan.
+| Check | What the result means |
+|---|---|
+| TCP connection | Opened means the socket connected. The endpoint's diagnostic role is unverified. |
+| TCP routing | [Closed before send](preview/before-send.png) means zero TCP request bytes. [Closed after send](preview/routing.png) describes when closure was observed. Neither reveals the cause. The time includes a 150 ms pause before sending. |
+| UDP power mode | A standard diagnostic power mode query. Ready describes the reported diagnostic state only. It does not indicate engine state or grant access. |
+| UDP capacity | A standard entity status query. A valid reply identifies a gateway or node and its reported active and maximum connections. No reply is inconclusive. |
+
+Both optional status reads use [DoIP](https://www.autosar.org/fileadmin/standards/R24-11/CP/AUTOSAR_CP_SWS_DiagnosticOverIP.pdf) sections 7.3.2.5.1 to 7.3.2.5.4. One datagram per question goes to the same fixed address and port, with up to 1.5 seconds per reply. A timeout on the first question still allows the second. An explicit rejection, malformed reply, socket error or cancellation stops the sequence. No UDP reply triggers a TCP retry or a module request. Other TCP outcomes skip the UDP questions. Times include roughly 50 ms polling intervals.
+
+As in 0.3.3, the app uses the 11-byte routing activation payload with an all-zero optional field, following the first request in [OpenIHU Diagnostics](https://github.com/aaayd/OpenIHU-Diagnostics/blob/main/core/link/doip.c). At most one TCP routing activation request is attempted per scan.
 
 The [System screen](preview/routing.png) shows the request bytes accepted by the local socket (TX, including the 8-byte header), bytes received during routing (RX), and elapsed milliseconds. TX does not confirm delivery. Zero RX means the app read no reply bytes. A closed connection alone gives no reason for closure. A negative reply stops the scan. Counters stay in memory and reset on the next scan.
 

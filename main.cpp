@@ -24,6 +24,7 @@ class Reader : public QObject {
     Octet rx[MAX_FRAME], tx[ROUTE_SIZE];
     unsigned routeStart;
     bool routing;
+    enum Check { None, Power, Entity } check;
     int routeTx,routeRx;
     unsigned wsa[128];
     void prop(const char *name,int v) { root->setProperty(name,QVariant(v)); }
@@ -38,15 +39,71 @@ class Reader : public QObject {
         prop("routeMs",(int)(GetTickCount()-routeStart));
     }
     void beginRoute(unsigned now) {
+        prop("tcpMs",(int)(now-began));
         routing=true; routeStart=now; prop("phase",2);
     }
     void finish(int state,int detail=0) {
+        if(check!=None) {
+            prop(check==Entity?"entityState":"powerState",CheckStopped);
+            check=None;
+        }
         endRoute();
         if(clockId) killTimer(clockId);
         clockId=0;
         if(sock!=(SOCKET)-1) closesocket(sock);
         sock=(SOCKET)-1;
         prop("detail",detail); prop("phase",state);
+    }
+    static void endpoint(sockaddr_in &addr) {
+        addr.sin_family=2;
+        put((Octet*)&addr.sin_port,13400);
+        Octet *ip=(Octet*)&addr.sin_addr;
+        ip[0]=198; ip[1]=18; ip[2]=32; ip[3]=1;
+    }
+    void completeCheck(int status,int detail=0) {
+        bool entity=check==Entity;
+        check=None;
+        prop(entity?"entityMs":"powerMs",(int)(GetTickCount()-since));
+        prop(entity?"entityDetail":"powerDetail",detail);
+        prop(entity?"entityState":"powerState",status);
+        // Only a valid power mode or silence permits the second status read.
+        if(!entity && (status>=0 || status==CheckTimeout) && GetTickCount()-began<30000) {
+            beginCheck(Entity);
+            return;
+        }
+        // A UDP response never authorizes a module read.
+        finish(5,routeTx?0:-4);
+    }
+    void beginCheck(Check kind) {
+        endRoute();
+        closesocket(sock);
+        check=kind;
+        since=GetTickCount();
+        prop(kind==Entity?"entityState":"powerState",CheckWaiting);
+        sock=socket(2,2,17);
+        if(sock==(SOCKET)-1) { completeCheck(CheckError,WSAGetLastError()); return; }
+        unsigned long yes=1;
+        sockaddr_in addr={};
+        endpoint(addr);
+        if(ioctlsocket(sock,(long)0x8004667e,&yes) || connect(sock,&addr,sizeof(addr))) {
+            completeCheck(CheckError,WSAGetLastError()); return;
+        }
+        // One connected datagram to the same endpoint. No broadcast or retry.
+        const Octet *packet=kind==Entity?entityRequest:powerRequest;
+        int n=send(sock,(const char*)packet,8,0);
+        if(n!=8) { completeCheck(CheckError,n<0?WSAGetLastError():-1); return; }
+    }
+    void readCheck(unsigned now) {
+        if(now-began>=30000 || now-since>=1500) { completeCheck(CheckTimeout); return; }
+        int n=recv(sock,(char*)rx,sizeof(rx),0);
+        if(n<0) {
+            int err=WSAGetLastError();
+            if(err!=10035) completeCheck(CheckError,err);
+            return;
+        }
+        int detail;
+        int state=parseCheck(check==Entity,rx,n,detail);
+        completeCheck(state,detail);
     }
     void failSocket() { finish(5,WSAGetLastError()); }
     void ioError() {
@@ -98,6 +155,7 @@ protected:
     void timerEvent(QTimerEvent *) override {
         if(!clockId) return;
         unsigned now=GetTickCount();
+        if(check!=None) { readCheck(now); return; }
         if(now-began>=30000 || now-since>=limit) { finish(6,index+1); return; }
         if(opening) {
             fd_set wr,ex;
@@ -118,7 +176,7 @@ protected:
             if(now-routeStart<150) return;
             char first;
             int n=recv(sock,&first,1,0);
-            if(n==0) { finish(5,-4); return; }
+            if(n==0) { beginCheck(Power); return; }
             if(n>0) { routeRx+=n; finish(8,-5); return; }
             int err=WSAGetLastError();
             if(err!=10035) { finish(5,err); return; }
@@ -134,7 +192,11 @@ protected:
         for(int i=0;i<16;i++) {
             int n=recv(sock,(char*)rx+received,needed-received,0);
             if(n<0) { ioError(); return; }
-            if(!n) { finish(5,0); return; }
+            if(!n) {
+                if(routing && routeRx==0 && routeTx==ROUTE_SIZE) beginCheck(Power);
+                else finish(5,0);
+                return;
+            }
             if(routing) routeRx+=n;
             received+=n;
             if(received<needed) continue;
@@ -147,7 +209,7 @@ protected:
         }
     }
 public:
-    Reader(QObject *o):QObject(0),root(o),sock((SOCKET)-1),clockId(0),serial(0),ready(false),routing(false) {}
+    Reader(QObject *o):QObject(0),root(o),sock((SOCKET)-1),clockId(0),serial(0),ready(false),routing(false),check(None) {}
     const QMetaObject *metaObject() const override { return qobject_meta_import; }
     void stop() { if(clockId) finish(9); }
     void local() {
@@ -158,6 +220,9 @@ public:
     void start() {
         if(clockId) return;
         local();
+        prop("tcpMs",-1);
+        prop("powerState",CheckIdle); prop("powerDetail",0); prop("powerMs",-1);
+        prop("entityState",CheckIdle); prop("entityDetail",0); prop("entityMs",-1);
         routeTx=routeRx=0;
         prop("routeTx",0); prop("routeRx",0); prop("routeMs",-1);
         prop("phase",1); prop("detail",0); prop("progress",-1);
@@ -171,17 +236,14 @@ public:
         unsigned long yes=1;
         if(ioctlsocket(sock,(long)0x8004667e,&yes)) { failSocket(); return; }
         sockaddr_in addr={};
-        addr.sin_family=2;
-        put((Octet*)&addr.sin_port,13400);
-        Octet *ip=(Octet*)&addr.sin_addr;
-        ip[0]=198; ip[1]=18; ip[2]=32; ip[3]=1;
+        endpoint(addr);
+        index=-1; queue(index); since=began=last=GetTickCount(); gap=0; limit=3500;
         opening=connect(sock,&addr,sizeof(addr))!=0;
         if(opening) {
             int err=WSAGetLastError();
             if(err!=10035) { finish(5,err); return; }
         }
-        index=-1; queue(index); since=began=last=GetTickCount(); gap=0; limit=3500;
-        if(!opening) beginRoute(began);
+        if(!opening) beginRoute(GetTickCount());
         clockId=startTimer(50,Qt::CoarseTimer);
         if(!clockId) finish(5,-1);
     }

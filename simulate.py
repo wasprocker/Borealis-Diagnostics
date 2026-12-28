@@ -27,6 +27,15 @@ EXE = 'PontusDiagnostics.exe'
 APP = '\\HDD3\\Qt\\0x000000B7\\app\\'
 TESTER = b'\x0e\x80'
 ROUTE = TESTER + bytes(9)
+# Expected power state, entity state, attempted UDP connections, sent datagrams.
+CHECKS={
+    'early_close':(-3,-3,2,2), 'route_close':(1,0,2,2),
+    'not_ready':(0,1,2,2), 'no_support':(2,-3,2,2),
+    'capacity_only':(-3,0,2,2), 'power_nack':(-7,-1,1,1),
+    'entity_nack':(1,-7,2,2), 'power_invalid':(-5,-1,1,1),
+    'entity_invalid':(1,-5,2,2), 'udp_blocked':(-4,-1,1,0),
+    'udp_error':(-4,-1,1,1), 'stop_power':(-6,-1,1,1), 'hide_entity':(1,-6,2,2)
+}
 # Independent fixtures, not derived from the app's query table.
 MODULES = ['1630','1632','1a01','1801','1a11','1631']
 VALUES = [('1a01','40cd','0134'),('1a01','4028','02f1'),('1a01','417e','7e'),
@@ -63,6 +72,9 @@ class Gateway:
         self.backpressure=False
         self.started_tx=False
         self.checked=False
+        self.udp=False
+        self.packets=[]
+        self.status_connections=0
 
     def clock(self,p,t):
         if self.mode!='deadline': return (p.unit.ticks()+self.delay)&0xffffffff
@@ -71,13 +83,23 @@ class Gateway:
         return self.ms
 
     def socket(self,p,t):
-        assert not self.open and (p.arg(0),p.arg(1),p.arg(2))==(2,1,6)
+        assert not self.open
+        self.udp=p.arg(1)==2
+        assert (p.arg(0),p.arg(1),p.arg(2))==((2,2,17) if self.udp else (2,1,6))
+        if self.udp:
+            assert self.mode in CHECKS and self.checked and not self.queries
+            assert self.started_tx==(self.mode=='route_close')
+            self.rx=b''
         self.open=True
         return 41
 
     def connect(self,p,t):
         assert self.open and arm.address(p,p.arg(1))==('198.18.32.1',13400)
         self.attempts+=1
+        if self.udp:
+            self.status_connections+=1
+            if self.mode=='udp_blocked': return arm.sock_fail(p,10013)
+            return 0
         if self.mode=='blocked': return arm.sock_fail(p,10013)
         if self.mode=='immediate': return 0
         return arm.sock_fail(p,10035)
@@ -98,6 +120,22 @@ class Gateway:
 
     def send(self,p,t):
         assert self.open and p.arg(0)==41
+        if self.udp:
+            assert len(self.packets)+1==self.status_connections and p.arg(2)==8
+            packet=bytes(p.uc.mem_read(p.arg(1),8))
+            assert packet==[frame(0x4003,b''),frame(0x4001,b'')][len(self.packets)]
+            self.packets.append(packet)
+            m=self.mode
+            if len(self.packets)==1:
+                if m=='power_nack': self.rx=frame(0,bytes([1]))
+                elif m=='power_invalid': self.rx=frame(0x4004,bytes([3]))
+                elif m not in ('early_close','capacity_only','stop_power','udp_error'):
+                    self.rx=frame(0x4004,bytes([{'not_ready':0,'no_support':2}.get(m,1)]))
+            elif m=='entity_nack': self.rx=frame(0,bytes([4]))
+            elif m=='entity_invalid': self.rx=frame(0x4002,bytes([1,1,2]))
+            elif m=='not_ready': self.rx=frame(0x4002,bytes([1,1,1]))
+            elif m in ('route_close','capacity_only'): self.rx=frame(0x4002,bytes([0,4,1,0,0,4,0]))
+            return 8
         assert self.checked and self.mode not in ('early_close','early_data','early_reset')
         self.started_tx=True
         if self.mode=='send_error': return arm.sock_fail(p,10054)
@@ -185,10 +223,17 @@ class Gateway:
 
     def receive(self,p,t):
         assert self.open and p.arg(0)==41
+        if self.udp:
+            if self.mode=='udp_error': return arm.sock_fail(p,10054)
+            if not self.rx: return arm.sock_fail(p,10035)
+            assert p.arg(2)>=len(self.rx)
+            packet,self.rx=self.rx,b''
+            p.uc.mem_write(p.arg(1),packet)
+            return len(packet)
         if not self.started_tx:
             assert p.arg(2)==1
             self.checked=True
-            if self.mode=='early_close': return 0
+            if self.mode in CHECKS and self.mode!='route_close': return 0
             if self.mode=='early_reset': return arm.sock_fail(p,10054)
             if self.mode=='early_data':
                 p.uc.mem_write(p.arg(1),bytes([2]))
@@ -281,6 +326,8 @@ def run(cpu,tmp,exe,gateway):
             ('short_cabin',8,0,12,12),('short_service',8,0,13,13),
             ('route_close',5,0,0,0),('route_partial',5,0,0,0),
             ('early_close',5,-4,0,0),('early_data',8,-5,0,0),('early_reset',5,10054,0,0),
+            *[(m,9 if m in ('stop_power','hide_entity') else 5,0 if m in ('stop_power','hide_entity') else -4,0,0)
+              for m in CHECKS if m not in ('early_close','route_close')],
             ('header_nack',11,4,0,0),('send_zero',5,-3,0,0),
             ('hidden',9,0,0,0),('partial',4,0,14,15),('fragmented',4,0,14,15)]:
         gateway.reset(mode)
@@ -288,6 +335,11 @@ def run(cpu,tmp,exe,gateway):
         emit('scanAsked')
         if mode=='cancel': emit('cancelAsked')
         if mode=='hidden': layout(2)
+        if mode in ('stop_power','hide_entity'):
+            unit.run(2,until=lambda:len(gateway.packets)==CHECKS[mode][3] and thread.inside=='exec')
+            assert prop['phase']==2 and gateway.open
+            if mode=='stop_power': emit('cancelAsked')
+            else: layout(2)
         if mode in ('stop_active','hide_active'):
             unit.run(5,until=lambda:len(gateway.queries)>=2 and thread.inside=='exec')
             assert prop['phase']==3 and gateway.open and len(gateway.queries)==2
@@ -296,7 +348,16 @@ def run(cpu,tmp,exe,gateway):
             unit.run(0.55)
         unit.run(38,until=lambda:prop.get('phase',0)>=4 and thread.inside=='exec')
         assert prop.get('phase')==phase and ctypes.c_int32(prop['detail']).value==detail,(mode,prop,unit.log[-5:])
-        assert len(gateway.queries)==queries and gateway.attempts==attempts+1,(mode,gateway.queries)
+        power,entity,connections,packets=CHECKS.get(mode,(-1,-1,0,0))
+        assert gateway.status_connections==connections and len(gateway.packets)==packets
+        assert len(gateway.queries)==queries and gateway.attempts==attempts+1+connections,(mode,gateway.queries)
+        for key,state in [('power',power),('entity',entity)]:
+            assert ctypes.c_int32(prop[key+'State']).value==state,(mode,key,prop)
+            elapsed=ctypes.c_int32(prop[key+'Ms']).value
+            assert (elapsed<0)==(state in (-6,-1))
+            if state==-3: assert elapsed>=1500
+        assert prop['powerDetail']=={'power_nack':1,'udp_blocked':10013,'udp_error':10054}.get(mode,0)
+        assert prop['entityDetail']=={'route_close':1025,'capacity_only':1025,'not_ready':257,'entity_nack':4}.get(mode,0)
         assert gateway.closed==gateway.attempts and not gateway.open
         actual=[]
         fields={}
@@ -325,13 +386,13 @@ def run(cpu,tmp,exe,gateway):
         if mode=='pending': assert gateway.delay==10600
         if mode=='deadline': assert 30000<=gateway.ms<30500
         if mode=='fragmented': assert gateway.alive and gateway.backpressure
-        if mode in ('hidden','hide_active'): layout(4)
+        if mode in ('hidden','hide_active','hide_entity'): layout(4)
         proc.check_all()
         tx,rx=prop['routeTx'],prop['routeRx']
         ms=ctypes.c_int32(prop['routeMs']).value
         if mode in ('blocked','tcp_timeout','tcp_refused','tcp_unknown','cancel','hidden'):
             assert (tx,rx,ms)==(0,0,-1),(mode,tx,rx,ms)
-        elif mode.startswith('early_'):
+        elif mode.startswith('early_') or (mode in CHECKS and mode!='route_close'):
             assert gateway.checked and not gateway.started_tx
             assert (tx,rx)==(0,int(mode=='early_data')) and ms>=150,(mode,tx,rx,ms)
         else:
@@ -340,6 +401,7 @@ def run(cpu,tmp,exe,gateway):
                            header_nack=9,fragmented=21).get(mode,17),(mode,rx)
             assert ms>=150
         cases[mode]=dict(phase=phase,detail=detail,queries=queries,events=events,routeTx=tx,routeRx=rx,routeMs=ms)
+        cases[mode].update(powerState=power,entityState=entity,statusRequests=packets)
         traces[mode]=gateway.trace
         print('PASS',cpu,mode,cases[mode],flush=True)
     if cpu=='3.0':

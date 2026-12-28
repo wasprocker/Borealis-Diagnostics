@@ -91,7 +91,7 @@ def publish_folder():
     repo.mkdir(exist_ok=True)
     index=repo/'spappstore.json'
     index.write_text(json.dumps(dict(format=1,name="Pontus Diagnostics",discoverable=True,apps=[])),encoding='utf-8')
-    tool('add',repo,pkg,'--summary','Read-only fault codes and eight readings for Sensus IHU 3.0. Experimental, simulator tested only. Vehicle access unverified. Parked use only.')
+    tool('add',repo,pkg,'--summary','Read-only connection checks for IHU 3.0. Fault codes and readings require gateway access, still unverified. Experimental. Parked use only.')
     tool('check',repo,'--offline')
     data=json.loads(index.read_text(encoding='utf-8'))
     assert data['discoverable'] is True and data['apps'][0]['ihu']==['3.0']

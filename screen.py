@@ -110,6 +110,12 @@ stages={'tcp_timeout':'TCP connection','timeout':'Gateway routing','security':'U
         'short_cabin':'9843','short_service':'D903','header_nack':'Header NACK 0x04',
         'early_close':'Closed before send','early_data':'Data before send','early_reset':'10054',
         'route_close':'Closed after send','route_partial':'RX 5 B','send_zero':'Send stopped'}
+checks={'early_close':('No reply','No reply'),'route_close':('Ready','Gateway   /   1 of 4 in use'),
+        'not_ready':('Not ready','Node   /   1 of 1 in use'),'no_support':('Not supported','No reply'),
+        'capacity_only':('No reply','Gateway   /   1 of 4 in use'),'udp_blocked':('Socket error 10013','Not run'),
+        'power_nack':('DoIP NACK 0x01','Not run'),'entity_nack':('Ready','DoIP NACK 0x04'),
+        'power_invalid':('Invalid reply','Not run'),'entity_invalid':('Ready','Invalid reply'),
+        'udp_error':('Socket error 10054','Not run'),'stop_power':('Stopped','Not run'),'hide_entity':('Ready','Stopped')}
 for key in traces:
     QMetaObject.invokeMethod(root,'resetData')
     replay(key)
@@ -122,6 +128,10 @@ for key in traces:
     assert root.property('incomplete')== (not complete),key
     if key in stages:
         assert stages[key] in root.property('stageNote'),(key,root.property('stageNote'))
+    actual=(root.property('powerLabel'),root.property('entityLabel'))
+    assert actual==checks.get(key,('Not run','Not run')),(key,actual)
+    if key in checks and root.property('phase')==5:
+        assert root.property('tab')==3 and not root.property('checking')
     if key=='route_close':
         assert 'TX 19/19 B' in root.property('stageNote') and 'RX 0 B' in root.property('stageNote')
         click(625,228)

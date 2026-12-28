@@ -30,6 +30,24 @@ inline int frameSize(const Octet *p) {
     if(p[0]!=2 || p[1]!=253 || p[4] || p[5] || word(p+6)>MAX_FRAME-8) return -1;
     return 8+word(p+6);
 }
+// DoIP diagnostic power mode is informational. There is no payload or vehicle ID.
+static const Octet powerRequest[8]={2,253,0x40,3,0,0,0,0};
+static const Octet entityRequest[8]={2,253,0x40,1,0,0,0,0};
+enum CheckStatus {
+    CheckIdle=-1, CheckWaiting=-2, CheckTimeout=-3, CheckError=-4,
+    CheckInvalid=-5, CheckStopped=-6, CheckNack=-7,
+    PowerNotReady=0, PowerReady=1, PowerUnsupported=2
+};
+inline int parseCheck(bool entity,const Octet *p,int n,int &detail) {
+    detail=0;
+    if(n<9 || frameSize(p)!=n) return CheckInvalid;
+    if(word(p+2)==0 && n==9) { detail=p[8]; return CheckNack; }
+    if(!entity) return n==9 && word(p+2)==0x4004 && p[8]<=2 ? p[8] : CheckInvalid;
+    // Entity status has an optional four-byte maximum data size.
+    if((n!=11 && n!=15) || word(p+2)!=0x4002 || p[8]>1 || !p[9] || p[10]>p[9]) return CheckInvalid;
+    detail=word(p+9);
+    return p[8];
+}
 // -1 means standard routing activation. -2 means reply to an alive check.
 template<unsigned N> inline int request(int i,Octet (&out)[N]) {
     static_assert(N>=ROUTE_SIZE,"packet buffer too short");
