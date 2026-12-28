@@ -1,0 +1,167 @@
+{
+  "scope": "ARM instructions, simulated HMI/CE and in-memory gateway. No vehicle or firmware.",
+  "version": "0.2.0",
+  "package_sha256": "c1b5f5b63209c258a16266d4a69962357bf77ac76bd77ddadfbc117f700662cd",
+  "runs": [
+    {
+      "model": "3.0",
+      "processor": "Cortex-A9",
+      "lifecycle": "pass",
+      "scenarios": {
+        "success": {
+          "phase": 4,
+          "detail": 0,
+          "queries": 14,
+          "events": 15
+        },
+        "blocked": {
+          "phase": 5,
+          "detail": 10013,
+          "queries": 0,
+          "events": 0
+        },
+        "denied": {
+          "phase": 7,
+          "detail": 4,
+          "queries": 0,
+          "events": 0
+        },
+        "timeout": {
+          "phase": 6,
+          "detail": 0,
+          "queries": 0,
+          "events": 0
+        },
+        "invalid": {
+          "phase": 8,
+          "detail": 0,
+          "queries": 1,
+          "events": 0
+        },
+        "route_nack": {
+          "phase": 10,
+          "detail": 6,
+          "queries": 1,
+          "events": 1
+        },
+        "disconnect": {
+          "phase": 5,
+          "detail": 0,
+          "queries": 1,
+          "events": 0
+        },
+        "security": {
+          "phase": 7,
+          "detail": 51,
+          "queries": 1,
+          "events": 1
+        },
+        "cancel": {
+          "phase": 9,
+          "detail": 0,
+          "queries": 0,
+          "events": 0
+        },
+        "hidden": {
+          "phase": 9,
+          "detail": 0,
+          "queries": 0,
+          "events": 0
+        },
+        "partial": {
+          "phase": 4,
+          "detail": 0,
+          "queries": 14,
+          "events": 15
+        },
+        "fragmented": {
+          "phase": 4,
+          "detail": 0,
+          "queries": 14,
+          "events": 15
+        }
+      },
+      "simulated_calls": 2553
+    },
+    {
+      "model": "3.2",
+      "processor": "Cortex-A15",
+      "lifecycle": "pass",
+      "scenarios": {
+        "success": {
+          "phase": 4,
+          "detail": 0,
+          "queries": 14,
+          "events": 15
+        },
+        "blocked": {
+          "phase": 5,
+          "detail": 10013,
+          "queries": 0,
+          "events": 0
+        },
+        "denied": {
+          "phase": 7,
+          "detail": 4,
+          "queries": 0,
+          "events": 0
+        },
+        "timeout": {
+          "phase": 6,
+          "detail": 0,
+          "queries": 0,
+          "events": 0
+        },
+        "invalid": {
+          "phase": 8,
+          "detail": 0,
+          "queries": 1,
+          "events": 0
+        },
+        "route_nack": {
+          "phase": 10,
+          "detail": 6,
+          "queries": 1,
+          "events": 1
+        },
+        "disconnect": {
+          "phase": 5,
+          "detail": 0,
+          "queries": 1,
+          "events": 0
+        },
+        "security": {
+          "phase": 7,
+          "detail": 51,
+          "queries": 1,
+          "events": 1
+        },
+        "cancel": {
+          "phase": 9,
+          "detail": 0,
+          "queries": 0,
+          "events": 0
+        },
+        "hidden": {
+          "phase": 9,
+          "detail": 0,
+          "queries": 0,
+          "events": 0
+        },
+        "partial": {
+          "phase": 4,
+          "detail": 0,
+          "queries": 14,
+          "events": 15
+        },
+        "fragmented": {
+          "phase": 4,
+          "detail": 0,
+          "queries": 14,
+          "events": 15
+        }
+      },
+      "simulated_calls": 2553
+    }
+  ]
+}
