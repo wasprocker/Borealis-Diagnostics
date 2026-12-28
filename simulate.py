@@ -61,6 +61,8 @@ class Gateway:
         self.delay=0
         self.waited=False
         self.backpressure=False
+        self.started_tx=False
+        self.checked=False
 
     def clock(self,p,t):
         if self.mode!='deadline': return (p.unit.ticks()+self.delay)&0xffffffff
@@ -96,6 +98,8 @@ class Gateway:
 
     def send(self,p,t):
         assert self.open and p.arg(0)==41
+        assert self.checked and self.mode not in ('early_close','early_data','early_reset')
+        self.started_tx=True
         if self.mode=='send_error': return arm.sock_fail(p,10054)
         if self.mode=='send_zero': return 0
         if self.mode=='fragmented' and self.tx and not self.backpressure:
@@ -181,6 +185,15 @@ class Gateway:
 
     def receive(self,p,t):
         assert self.open and p.arg(0)==41
+        if not self.started_tx:
+            assert p.arg(2)==1
+            self.checked=True
+            if self.mode=='early_close': return 0
+            if self.mode=='early_reset': return arm.sock_fail(p,10054)
+            if self.mode=='early_data':
+                p.uc.mem_write(p.arg(1),bytes([2]))
+                return 1
+            return arm.sock_fail(p,10035)
         if self.mode in ('route_close','route_partial') and not self.rx: return 0
         if self.mode=='disconnect' and self.queries: return 0
         if self.mode=='read_error' and self.queries: return arm.sock_fail(p,10054)
@@ -267,6 +280,7 @@ def run(cpu,tmp,exe,gateway):
             ('priority',4,0,14,46),
             ('short_cabin',8,0,12,12),('short_service',8,0,13,13),
             ('route_close',5,0,0,0),('route_partial',5,0,0,0),
+            ('early_close',5,-4,0,0),('early_data',8,-5,0,0),('early_reset',5,10054,0,0),
             ('header_nack',11,4,0,0),('send_zero',5,-3,0,0),
             ('hidden',9,0,0,0),('partial',4,0,14,15),('fragmented',4,0,14,15)]:
         gateway.reset(mode)
@@ -317,11 +331,14 @@ def run(cpu,tmp,exe,gateway):
         ms=ctypes.c_int32(prop['routeMs']).value
         if mode in ('blocked','tcp_timeout','tcp_refused','tcp_unknown','cancel','hidden'):
             assert (tx,rx,ms)==(0,0,-1),(mode,tx,rx,ms)
+        elif mode.startswith('early_'):
+            assert gateway.checked and not gateway.started_tx
+            assert (tx,rx)==(0,int(mode=='early_data')) and ms>=150,(mode,tx,rx,ms)
         else:
             assert tx==(0 if mode in ('send_zero','send_error') else 19),(mode,tx)
             assert rx==dict(send_zero=0,send_error=0,route_close=0,route_partial=5,timeout=0,
                            header_nack=9,fragmented=21).get(mode,17),(mode,rx)
-            assert ms>=0
+            assert ms>=150
         cases[mode]=dict(phase=phase,detail=detail,queries=queries,events=events,routeTx=tx,routeRx=rx,routeMs=ms)
         traces[mode]=gateway.trace
         print('PASS',cpu,mode,cases[mode],flush=True)

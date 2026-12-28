@@ -108,7 +108,8 @@ stages={'tcp_timeout':'TCP connection','timeout':'Gateway routing','security':'U
         'denied':'Routing reply 0x04','route_nack':'DoIP NACK 0x06','read_error':'ECM',
         'send_error':'Gateway routing','tcp_refused':'10061','oversize':'ECM','deadline':'9843',
         'short_cabin':'9843','short_service':'D903','header_nack':'Header NACK 0x04',
-        'route_close':'RX 0 B','route_partial':'RX 5 B','send_zero':'Send stopped'}
+        'early_close':'Closed before send','early_data':'Data before send','early_reset':'10054',
+        'route_close':'Closed after send','route_partial':'RX 5 B','send_zero':'Send stopped'}
 for key in traces:
     QMetaObject.invokeMethod(root,'resetData')
     replay(key)
@@ -122,9 +123,13 @@ for key in traces:
     if key in stages:
         assert stages[key] in root.property('stageNote'),(key,root.property('stageNote'))
     if key=='route_close':
-        assert 'TX 19/19 B' in root.property('stageNote')
+        assert 'TX 19/19 B' in root.property('stageNote') and 'RX 0 B' in root.property('stageNote')
         click(625,228)
         snapshot('routing')
+    if key=='early_close':
+        assert 'TX 0/19 B' in root.property('stageNote') and 'RX 0 B' in root.property('stageNote')
+        click(625,228)
+        snapshot('before-send')
     if key=='untested':
         assert root.property('total')==0 and root.property('notRun')==18 and root.property('listed')==0
         assert root.property('summary')=='Tests incomplete'

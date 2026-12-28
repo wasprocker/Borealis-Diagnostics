@@ -112,6 +112,17 @@ protected:
             opening=false; since=now; beginRoute(now);
         }
         if(now-last<gap) return;
+        // Check the connected socket before the first activation byte. A local
+        // send can succeed even when a close is already queued for reading.
+        if(routing && length==ROUTE_SIZE && sent==0) {
+            if(now-routeStart<150) return;
+            char first;
+            int n=recv(sock,&first,1,0);
+            if(n==0) { finish(5,-4); return; }
+            if(n>0) { routeRx+=n; finish(8,-5); return; }
+            int err=WSAGetLastError();
+            if(err!=10035) { finish(5,err); return; }
+        }
         if(sent<length) {
             int n=send(sock,(const char*)tx+sent,length-sent,0);
             if(n<0) { ioError(); return; }

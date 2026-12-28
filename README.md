@@ -16,7 +16,9 @@ Only use while parked. Opening the tile reads local uptime and HDD3 free space. 
 
 ## What to expect
 
-Version 0.3.3 uses the 11-byte form of the standard routing activation payload, with an all-zero optional field, following the first request in [OpenIHU Diagnostics](https://github.com/aaayd/OpenIHU-Diagnostics/blob/main/core/link/doip.c). The previous build used the 7-byte form. Only one request is made per scan. Changing its length is a compatibility test. It does not grant access.
+Version 0.3.4 checks the connected socket after a short pause (at least 150 ms) before sending the activation request. [Closed before send](preview/before-send.png) means no application bytes were sent. Unexpected data or a socket error at this point also ends the scan without sending. [Closed after send](preview/routing.png) describes when the app observed a close. It cannot establish why the connection closed. The displayed time includes the pause and the app checks the socket at roughly 50 ms intervals.
+
+As in 0.3.3, the app uses the 11-byte routing activation payload with an all-zero optional field, following the first request in [OpenIHU Diagnostics](https://github.com/aaayd/OpenIHU-Diagnostics/blob/main/core/link/doip.c). Only one request is attempted per scan.
 
 The [System screen](preview/routing.png) shows the request bytes accepted by the local socket (TX, including the 8-byte header), bytes received during routing (RX), and elapsed milliseconds. TX does not confirm delivery. Zero RX means the app read no reply bytes. A closed connection alone gives no reason for closure. A negative reply stops the scan. Counters stay in memory and reset on the next scan.
 
