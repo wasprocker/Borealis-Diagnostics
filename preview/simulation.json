@@ -1,7 +1,7 @@
 {
   "scope": "ARM instructions, simulated HMI/CE and in-memory gateway. No vehicle or firmware.",
-  "version": "0.3.5",
-  "package_sha256": "3a0c155003236a51e33eb31b01e46fe6aec93bca36f993ff660bc739cd9c161e",
+  "version": "0.3.6",
+  "package_sha256": "da683c6e8cd219033890f7110d1dcb7119c76ac25f062c06cf21095c8d482762",
   "runs": [
     {
       "model": "3.0",
@@ -18,7 +18,9 @@
           "routeMs": 204,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "blocked": {
           "phase": 5,
@@ -30,7 +32,9 @@
           "routeMs": -1,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "denied": {
           "phase": 7,
@@ -39,10 +43,12 @@
           "events": 0,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 207,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "timeout": {
           "phase": 6,
@@ -51,10 +57,12 @@
           "events": 0,
           "routeTx": 19,
           "routeRx": 0,
-          "routeMs": 3513,
+          "routeMs": 3517,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "invalid": {
           "phase": 8,
@@ -63,10 +71,12 @@
           "events": 0,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 207,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "route_nack": {
           "phase": 10,
@@ -75,10 +85,12 @@
           "events": 1,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 207,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "disconnect": {
           "phase": 5,
@@ -87,10 +99,12 @@
           "events": 0,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 207,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "security": {
           "phase": 7,
@@ -102,7 +116,9 @@
           "routeMs": 207,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "cancel": {
           "phase": 9,
@@ -114,7 +130,9 @@
           "routeMs": -1,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "stop_active": {
           "phase": 9,
@@ -126,7 +144,9 @@
           "routeMs": 207,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "hide_active": {
           "phase": 9,
@@ -138,7 +158,9 @@
           "routeMs": 207,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "deadline": {
           "phase": 6,
@@ -150,7 +172,9 @@
           "routeMs": 250,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "no_readings": {
           "phase": 4,
@@ -159,10 +183,12 @@
           "events": 15,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 207,
+          "routeMs": 206,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "bad_status": {
           "phase": 8,
@@ -171,10 +197,12 @@
           "events": 0,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 206,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "many": {
           "phase": 4,
@@ -183,10 +211,12 @@
           "events": 46,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 207,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "pending": {
           "phase": 4,
@@ -195,10 +225,12 @@
           "events": 15,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 206,
+          "routeMs": 207,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "tcp_timeout": {
           "phase": 6,
@@ -210,7 +242,9 @@
           "routeMs": -1,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "tcp_refused": {
           "phase": 5,
@@ -222,7 +256,9 @@
           "routeMs": -1,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "tcp_unknown": {
           "phase": 5,
@@ -234,7 +270,9 @@
           "routeMs": -1,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "read_error": {
           "phase": 5,
@@ -246,7 +284,9 @@
           "routeMs": 207,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "send_error": {
           "phase": 5,
@@ -255,10 +295,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 156,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "oversize": {
           "phase": 8,
@@ -267,10 +309,12 @@
           "events": 0,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 207,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "immediate": {
           "phase": 4,
@@ -279,10 +323,12 @@
           "events": 15,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 207,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "range": {
           "phase": 4,
@@ -294,7 +340,9 @@
           "routeMs": 207,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "untested": {
           "phase": 4,
@@ -306,7 +354,9 @@
           "routeMs": 207,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "priority": {
           "phase": 4,
@@ -315,10 +365,12 @@
           "events": 46,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 207,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "short_cabin": {
           "phase": 8,
@@ -330,7 +382,9 @@
           "routeMs": 207,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "short_service": {
           "phase": 8,
@@ -342,7 +396,9 @@
           "routeMs": 207,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "route_close": {
           "phase": 5,
@@ -354,7 +410,9 @@
           "routeMs": 206,
           "powerState": 1,
           "entityState": 0,
-          "statusRequests": 2
+          "statusRequests": 2,
+          "quick": false,
+          "localMask": 31
         },
         "route_partial": {
           "phase": 5,
@@ -363,10 +421,12 @@
           "events": 0,
           "routeTx": 19,
           "routeRx": 5,
-          "routeMs": 207,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "early_close": {
           "phase": 5,
@@ -375,10 +435,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 0,
           "powerState": -3,
           "entityState": -3,
-          "statusRequests": 2
+          "statusRequests": 2,
+          "quick": false,
+          "localMask": 31
         },
         "early_data": {
           "phase": 8,
@@ -387,10 +449,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 1,
-          "routeMs": 155,
+          "routeMs": 0,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "early_reset": {
           "phase": 5,
@@ -399,10 +463,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 1,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "not_ready": {
           "phase": 5,
@@ -411,10 +477,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 0,
           "powerState": 0,
           "entityState": 1,
-          "statusRequests": 2
+          "statusRequests": 2,
+          "quick": false,
+          "localMask": 31
         },
         "no_support": {
           "phase": 5,
@@ -423,10 +491,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 0,
           "powerState": 2,
           "entityState": -3,
-          "statusRequests": 2
+          "statusRequests": 2,
+          "quick": false,
+          "localMask": 31
         },
         "capacity_only": {
           "phase": 5,
@@ -435,10 +505,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 1,
           "powerState": -3,
           "entityState": 0,
-          "statusRequests": 2
+          "statusRequests": 2,
+          "quick": false,
+          "localMask": 31
         },
         "power_nack": {
           "phase": 5,
@@ -447,10 +519,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 0,
           "powerState": -7,
           "entityState": -1,
-          "statusRequests": 1
+          "statusRequests": 1,
+          "quick": false,
+          "localMask": 31
         },
         "entity_nack": {
           "phase": 5,
@@ -459,10 +533,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 156,
+          "routeMs": 0,
           "powerState": 1,
           "entityState": -7,
-          "statusRequests": 2
+          "statusRequests": 2,
+          "quick": false,
+          "localMask": 31
         },
         "power_invalid": {
           "phase": 5,
@@ -471,10 +547,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 1,
           "powerState": -5,
           "entityState": -1,
-          "statusRequests": 1
+          "statusRequests": 1,
+          "quick": false,
+          "localMask": 31
         },
         "entity_invalid": {
           "phase": 5,
@@ -483,10 +561,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 0,
           "powerState": 1,
           "entityState": -5,
-          "statusRequests": 2
+          "statusRequests": 2,
+          "quick": false,
+          "localMask": 31
         },
         "udp_blocked": {
           "phase": 5,
@@ -495,10 +575,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 0,
           "powerState": -4,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "udp_error": {
           "phase": 5,
@@ -507,10 +589,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 0,
           "powerState": -4,
           "entityState": -1,
-          "statusRequests": 1
+          "statusRequests": 1,
+          "quick": false,
+          "localMask": 31
         },
         "stop_power": {
           "phase": 9,
@@ -519,10 +603,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 1,
           "powerState": -6,
           "entityState": -1,
-          "statusRequests": 1
+          "statusRequests": 1,
+          "quick": false,
+          "localMask": 31
         },
         "hide_entity": {
           "phase": 9,
@@ -531,10 +617,68 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 1,
           "powerState": 1,
           "entityState": -6,
-          "statusRequests": 2
+          "statusRequests": 2,
+          "quick": false,
+          "localMask": 31
+        },
+        "quick_open": {
+          "phase": 12,
+          "detail": 0,
+          "queries": 0,
+          "events": 0,
+          "routeTx": 0,
+          "routeRx": 0,
+          "routeMs": 156,
+          "powerState": 1,
+          "entityState": 0,
+          "statusRequests": 2,
+          "quick": true,
+          "localMask": 31
+        },
+        "quick_closed": {
+          "phase": 5,
+          "detail": -4,
+          "queries": 0,
+          "events": 0,
+          "routeTx": 0,
+          "routeRx": 0,
+          "routeMs": 1,
+          "powerState": 1,
+          "entityState": 0,
+          "statusRequests": 2,
+          "quick": true,
+          "localMask": 31
+        },
+        "quick_quiet": {
+          "phase": 12,
+          "detail": 0,
+          "queries": 0,
+          "events": 0,
+          "routeTx": 0,
+          "routeRx": 0,
+          "routeMs": 156,
+          "powerState": -3,
+          "entityState": -3,
+          "statusRequests": 2,
+          "quick": true,
+          "localMask": 31
+        },
+        "quick_nack": {
+          "phase": 12,
+          "detail": 0,
+          "queries": 0,
+          "events": 0,
+          "routeTx": 0,
+          "routeRx": 0,
+          "routeMs": 154,
+          "powerState": -7,
+          "entityState": -1,
+          "statusRequests": 1,
+          "quick": true,
+          "localMask": 31
         },
         "header_nack": {
           "phase": 11,
@@ -546,7 +690,9 @@
           "routeMs": 207,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "send_zero": {
           "phase": 5,
@@ -555,10 +701,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 154,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "hidden": {
           "phase": 9,
@@ -570,7 +718,9 @@
           "routeMs": -1,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "partial": {
           "phase": 4,
@@ -582,7 +732,9 @@
           "routeMs": 207,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "fragmented": {
           "phase": 4,
@@ -591,13 +743,15 @@
           "events": 15,
           "routeTx": 19,
           "routeRx": 21,
-          "routeMs": 360,
+          "routeMs": 363,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         }
       },
-      "simulated_calls": 12756
+      "simulated_calls": 14092
     },
     {
       "model": "3.2",
@@ -611,10 +765,12 @@
           "events": 15,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 205,
+          "routeMs": 204,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "blocked": {
           "phase": 5,
@@ -626,7 +782,9 @@
           "routeMs": -1,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "denied": {
           "phase": 7,
@@ -635,10 +793,12 @@
           "events": 0,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 207,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "timeout": {
           "phase": 6,
@@ -647,10 +807,12 @@
           "events": 0,
           "routeTx": 19,
           "routeRx": 0,
-          "routeMs": 3508,
+          "routeMs": 3517,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "invalid": {
           "phase": 8,
@@ -662,7 +824,9 @@
           "routeMs": 207,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "route_nack": {
           "phase": 10,
@@ -671,10 +835,12 @@
           "events": 1,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 207,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "disconnect": {
           "phase": 5,
@@ -683,10 +849,12 @@
           "events": 0,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 206,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "security": {
           "phase": 7,
@@ -698,7 +866,9 @@
           "routeMs": 207,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "cancel": {
           "phase": 9,
@@ -710,7 +880,9 @@
           "routeMs": -1,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "stop_active": {
           "phase": 9,
@@ -722,7 +894,9 @@
           "routeMs": 207,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "hide_active": {
           "phase": 9,
@@ -731,10 +905,12 @@
           "events": 2,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 206,
+          "routeMs": 207,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "deadline": {
           "phase": 6,
@@ -746,7 +922,9 @@
           "routeMs": 250,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "no_readings": {
           "phase": 4,
@@ -758,7 +936,9 @@
           "routeMs": 207,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "bad_status": {
           "phase": 8,
@@ -767,10 +947,12 @@
           "events": 0,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 207,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "many": {
           "phase": 4,
@@ -779,10 +961,12 @@
           "events": 46,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 207,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "pending": {
           "phase": 4,
@@ -791,10 +975,12 @@
           "events": 15,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 207,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "tcp_timeout": {
           "phase": 6,
@@ -806,7 +992,9 @@
           "routeMs": -1,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "tcp_refused": {
           "phase": 5,
@@ -818,7 +1006,9 @@
           "routeMs": -1,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "tcp_unknown": {
           "phase": 5,
@@ -830,7 +1020,9 @@
           "routeMs": -1,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "read_error": {
           "phase": 5,
@@ -842,7 +1034,9 @@
           "routeMs": 207,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "send_error": {
           "phase": 5,
@@ -854,7 +1048,9 @@
           "routeMs": 156,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "oversize": {
           "phase": 8,
@@ -863,10 +1059,12 @@
           "events": 0,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 207,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "immediate": {
           "phase": 4,
@@ -875,10 +1073,12 @@
           "events": 15,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 207,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "range": {
           "phase": 4,
@@ -887,10 +1087,12 @@
           "events": 15,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 207,
+          "routeMs": 205,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "untested": {
           "phase": 4,
@@ -899,10 +1101,12 @@
           "events": 14,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 207,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "priority": {
           "phase": 4,
@@ -914,7 +1118,9 @@
           "routeMs": 207,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "short_cabin": {
           "phase": 8,
@@ -923,10 +1129,12 @@
           "events": 12,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 207,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "short_service": {
           "phase": 8,
@@ -935,10 +1143,12 @@
           "events": 13,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 206,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "route_close": {
           "phase": 5,
@@ -947,10 +1157,12 @@
           "events": 0,
           "routeTx": 19,
           "routeRx": 0,
-          "routeMs": 207,
+          "routeMs": 208,
           "powerState": 1,
           "entityState": 0,
-          "statusRequests": 2
+          "statusRequests": 2,
+          "quick": false,
+          "localMask": 31
         },
         "route_partial": {
           "phase": 5,
@@ -962,7 +1174,9 @@
           "routeMs": 207,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "early_close": {
           "phase": 5,
@@ -971,10 +1185,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 0,
           "powerState": -3,
           "entityState": -3,
-          "statusRequests": 2
+          "statusRequests": 2,
+          "quick": false,
+          "localMask": 31
         },
         "early_data": {
           "phase": 8,
@@ -983,10 +1199,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 1,
-          "routeMs": 156,
+          "routeMs": 1,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "early_reset": {
           "phase": 5,
@@ -995,10 +1213,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 156,
+          "routeMs": 0,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "not_ready": {
           "phase": 5,
@@ -1007,10 +1227,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 156,
+          "routeMs": 0,
           "powerState": 0,
           "entityState": 1,
-          "statusRequests": 2
+          "statusRequests": 2,
+          "quick": false,
+          "localMask": 31
         },
         "no_support": {
           "phase": 5,
@@ -1019,10 +1241,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 1,
           "powerState": 2,
           "entityState": -3,
-          "statusRequests": 2
+          "statusRequests": 2,
+          "quick": false,
+          "localMask": 31
         },
         "capacity_only": {
           "phase": 5,
@@ -1031,10 +1255,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 1,
           "powerState": -3,
           "entityState": 0,
-          "statusRequests": 2
+          "statusRequests": 2,
+          "quick": false,
+          "localMask": 31
         },
         "power_nack": {
           "phase": 5,
@@ -1043,10 +1269,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 156,
+          "routeMs": 1,
           "powerState": -7,
           "entityState": -1,
-          "statusRequests": 1
+          "statusRequests": 1,
+          "quick": false,
+          "localMask": 31
         },
         "entity_nack": {
           "phase": 5,
@@ -1055,10 +1283,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 0,
           "powerState": 1,
           "entityState": -7,
-          "statusRequests": 2
+          "statusRequests": 2,
+          "quick": false,
+          "localMask": 31
         },
         "power_invalid": {
           "phase": 5,
@@ -1067,10 +1297,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 0,
           "powerState": -5,
           "entityState": -1,
-          "statusRequests": 1
+          "statusRequests": 1,
+          "quick": false,
+          "localMask": 31
         },
         "entity_invalid": {
           "phase": 5,
@@ -1079,10 +1311,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 1,
           "powerState": 1,
           "entityState": -5,
-          "statusRequests": 2
+          "statusRequests": 2,
+          "quick": false,
+          "localMask": 31
         },
         "udp_blocked": {
           "phase": 5,
@@ -1091,10 +1325,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 0,
           "powerState": -4,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "udp_error": {
           "phase": 5,
@@ -1103,10 +1339,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 0,
           "powerState": -4,
           "entityState": -1,
-          "statusRequests": 1
+          "statusRequests": 1,
+          "quick": false,
+          "localMask": 31
         },
         "stop_power": {
           "phase": 9,
@@ -1115,10 +1353,12 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 0,
           "powerState": -6,
           "entityState": -1,
-          "statusRequests": 1
+          "statusRequests": 1,
+          "quick": false,
+          "localMask": 31
         },
         "hide_entity": {
           "phase": 9,
@@ -1127,10 +1367,68 @@
           "events": 0,
           "routeTx": 0,
           "routeRx": 0,
-          "routeMs": 155,
+          "routeMs": 0,
           "powerState": 1,
           "entityState": -6,
-          "statusRequests": 2
+          "statusRequests": 2,
+          "quick": false,
+          "localMask": 31
+        },
+        "quick_open": {
+          "phase": 12,
+          "detail": 0,
+          "queries": 0,
+          "events": 0,
+          "routeTx": 0,
+          "routeRx": 0,
+          "routeMs": 156,
+          "powerState": 1,
+          "entityState": 0,
+          "statusRequests": 2,
+          "quick": true,
+          "localMask": 31
+        },
+        "quick_closed": {
+          "phase": 5,
+          "detail": -4,
+          "queries": 0,
+          "events": 0,
+          "routeTx": 0,
+          "routeRx": 0,
+          "routeMs": 1,
+          "powerState": 1,
+          "entityState": 0,
+          "statusRequests": 2,
+          "quick": true,
+          "localMask": 31
+        },
+        "quick_quiet": {
+          "phase": 12,
+          "detail": 0,
+          "queries": 0,
+          "events": 0,
+          "routeTx": 0,
+          "routeRx": 0,
+          "routeMs": 156,
+          "powerState": -3,
+          "entityState": -3,
+          "statusRequests": 2,
+          "quick": true,
+          "localMask": 31
+        },
+        "quick_nack": {
+          "phase": 12,
+          "detail": 0,
+          "queries": 0,
+          "events": 0,
+          "routeTx": 0,
+          "routeRx": 0,
+          "routeMs": 155,
+          "powerState": -7,
+          "entityState": -1,
+          "statusRequests": 1,
+          "quick": true,
+          "localMask": 31
         },
         "header_nack": {
           "phase": 11,
@@ -1139,10 +1437,12 @@
           "events": 0,
           "routeTx": 19,
           "routeRx": 9,
-          "routeMs": 206,
+          "routeMs": 207,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "send_zero": {
           "phase": 5,
@@ -1154,7 +1454,9 @@
           "routeMs": 155,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "hidden": {
           "phase": 9,
@@ -1166,7 +1468,9 @@
           "routeMs": -1,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "partial": {
           "phase": 4,
@@ -1175,10 +1479,12 @@
           "events": 15,
           "routeTx": 19,
           "routeRx": 17,
-          "routeMs": 206,
+          "routeMs": 208,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         },
         "fragmented": {
           "phase": 4,
@@ -1187,13 +1493,15 @@
           "events": 15,
           "routeTx": 19,
           "routeRx": 21,
-          "routeMs": 362,
+          "routeMs": 363,
           "powerState": -1,
           "entityState": -1,
-          "statusRequests": 0
+          "statusRequests": 0,
+          "quick": false,
+          "localMask": 31
         }
       },
-      "simulated_calls": 12756
+      "simulated_calls": 14092
     }
   ]
 }

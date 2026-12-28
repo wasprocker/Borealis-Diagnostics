@@ -6,13 +6,13 @@
     {
       "id": "0x000000B7",
       "name": "Pontus Diagnostics",
-      "version": "0.3.5",
-      "versionCode": 305,
-      "summary": "Read-only connection checks for IHU 3.0. Fault codes and readings require gateway access, still unverified. Experimental. Parked use only.",
+      "version": "0.3.6",
+      "versionCode": 306,
+      "summary": "IHU 3.0 offline self-test, quick connection checks and read-only scan. Module access unverified. Experimental. Parked use only.",
       "author": "wasprocker",
-      "url": "packages/0x000000B7-0.3.5.zip",
-      "size": 56360,
-      "sha256": "3a0c155003236a51e33eb31b01e46fe6aec93bca36f993ff660bc739cd9c161e",
+      "url": "packages/0x000000B7-0.3.6.zip",
+      "size": 58034,
+      "sha256": "da683c6e8cd219033890f7110d1dcb7119c76ac25f062c06cf21095c8d482762",
       "ihu": [
         "3.0"
       ]
