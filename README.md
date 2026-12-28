@@ -16,12 +16,16 @@ Only use while parked. Opening the tile reads local uptime and HDD3 free space. 
 
 ## What to expect
 
-Version 0.3.5 groups four connection checks under **Scan car**. If TCP closes without a reply before or just after the activation request, the app opens **System** automatically after checking the two UDP status messages. A photo of that screen shows all four outcomes. No adapter is required to run the checks.
+Version 0.3.6 adds a [choice of tests](preview/choices.png) under **Scan car**. Use **Quick check** for a single photo of [all connection results](preview/quick.png) on **System**. Both scan modes replace the previous scan. No adapter is required to run the checks.
+
+- **Quick check** opens TCP once and observes it for up to about 150 ms. On a clean close or an open connection at the end of the observation, the app closes its socket and checks up to two UDP status messages. It sends no TCP payload, requests no routing and never reads a module. Open at check only means no close was seen at that point.
+- **Full scan** uses the normal read-only scan. If TCP closes with no reply before or just after activation, the app checks up to two UDP status messages and opens System automatically.
+- **System → Self-test** reruns six offline checks for request encoding, routing responses, fault records, data records, UDP responses and display conversions. They also run at startup and on each scan. The tests use isolated sample bytes and never populate vehicle readings. A pass refers only to the software. Running the offline test refreshes local uptime and disk space while preserving the previous vehicle results.
 
 | Check | What the result means |
 |---|---|
 | TCP connection | Opened means the socket connected. The endpoint's diagnostic role is unverified. |
-| TCP routing | [Closed before send](preview/before-send.png) means zero TCP request bytes. [Closed after send](preview/routing.png) describes when closure was observed. Neither reveals the cause. The time includes a 150 ms pause before sending. |
+| TCP routing or hold | [Closed before send](preview/before-send.png) means zero TCP request bytes. [Closed after send](preview/routing.png) describes when closure was observed. Neither reveals the cause. Checks begin as soon as the connection is detected. Full scan waits at least 150 ms before sending. |
 | UDP power mode | A standard diagnostic power mode query. Ready describes the reported diagnostic state only. It does not indicate engine state or grant access. |
 | UDP capacity | A standard entity status query. A valid reply identifies a gateway or node and its reported active and maximum connections. No reply is inconclusive. |
 

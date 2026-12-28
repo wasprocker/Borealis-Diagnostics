@@ -1,6 +1,7 @@
 const assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("node:fs");
 let d={};
 vm.runInNewContext(fs.readFileSync("Data.js","utf8"),d);
+assert.equal(d.displayTest(),true);
 [308,753,126,65531,98,101,8432,8192].forEach((raw,i)=>{
     assert.equal(d.convert(i,raw),["12.70","75.3","12.6","-5","21.3","20.8","8432","0.00"][i])
 });

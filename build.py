@@ -27,19 +27,26 @@ def adapt():
     # Keep the native HMI state transitions. Repurpose the two unused debug slots.
     src=(view/'shell.cpp').read_text(encoding='utf-8')
     src=src.replace('L"Homebrew"','L"Pontus Diagnostics"')
-    src=src[:src.index('  /* Only logged,')] + '''  else if (id == 4) beginRead();
+    # Give the start slot a single int argument. Qt 5's metadata stores
+    # return type, parameter types and parameter names in that order.
+    for old,new in [('6, 0, 48, 2, 0x0a','6, 1, 48, 2, 0x0a'),
+                    ('7, 0, 49, 2, 0x0a','7, 0, 51, 2, 0x0a'),
+                    ('43, 43, 43, 43, 43, 43,','43, 43, 43, 43, 43, 2, 2, 43,')]:
+        assert src.count(old)==1,old
+        src=src.replace(old,new)
+    src=src[:src.index('  /* Only logged,')] + '''  else if (id == 4 && a && a[1]) beginRead(*static_cast<int *>(a[1]));
   else if (id == 5) endRead();
 ''' + src[src.index('}\n\nstatic bool link_signal'):]
     src='\n'.join(l for l in src.splitlines() if '2notifyImageOperation' not in l and '2notifySwitchImage' not in l and 'sysui->requestSwitchImageOperationOnTile' not in l)
     src=src.replace('  shell->start();','''  if (root) {
-    bool beginOK=link_signal(root,"2scanAsked()",shell,"1onGesture()",L"scan");
+    bool beginOK=link_signal(root,"2scanAsked(int)",shell,"1onGesture(int)",L"scan");
     bool stopOK=link_signal(root,"2cancelAsked()",shell,"1onSwitch()",L"cancel");
     root->setProperty("nativeReady",QVariant(beginOK && stopOK ? 1 : 0));
   }
   shell->start();''')
     src=src.replace('allowed = on;', 'allowed = on;\n    if (!on) endRead();')
     assert 'scanAsked' in src and '2notifyImageOperation' not in src and 'if (!on) endRead' in src
-    (work/'shell.cpp').write_text('void beginRead(); void endRead();\n'+src+'\n',encoding='utf-8')
+    (work/'shell.cpp').write_text('void beginRead(int); void endRead();\n'+src+'\n',encoding='utf-8')
 
 def assets():
     manifest.write_manifest(cfg,str(pkg/'ManifestFile.ini'))
@@ -91,7 +98,7 @@ def publish_folder():
     repo.mkdir(exist_ok=True)
     index=repo/'spappstore.json'
     index.write_text(json.dumps(dict(format=1,name="Pontus Diagnostics",discoverable=True,apps=[])),encoding='utf-8')
-    tool('add',repo,pkg,'--summary','Read-only connection checks for IHU 3.0. Fault codes and readings require gateway access, still unverified. Experimental. Parked use only.')
+    tool('add',repo,pkg,'--summary','IHU 3.0 offline self-test, quick connection checks and read-only scan. Module access unverified. Experimental. Parked use only.')
     tool('check',repo,'--offline')
     data=json.loads(index.read_text(encoding='utf-8'))
     assert data['discoverable'] is True and data['apps'][0]['ihu']==['3.0']

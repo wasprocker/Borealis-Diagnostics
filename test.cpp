@@ -2,6 +2,7 @@
 #include <cstdio>
 #include "protocol.h"
 int main() {
+    assert(localProtocolTests()==31);
     for(int s=1;s<=255;s++) {
         assert((priorityOf((Octet)s)==NOT_RUN)==((s&0xAF)==0));
     }

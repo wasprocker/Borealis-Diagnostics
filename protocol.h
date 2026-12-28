@@ -94,3 +94,31 @@ inline Result parse(int i,const Octet *p,int n,int &value) {
     value=q.bytes==2 ? word(p+3) : p[3];
     return Reading;
 }
+
+// Local test vectors stay separate from the socket buffers and real results.
+// Volatile source prevents the optimizer from evaluating every check at build time.
+inline int localProtocolTests() {
+    static const volatile Octet activation[19]={2,253,0,5,0,0,0,11,14,128};
+    static const volatile Octet route[17]={2,253,0,6,0,0,0,9,14,128,16,1,16};
+    static const volatile Octet dtc[19]={2,253,128,1,0,0,0,11,22,48,14,128,89,2,255,3,1,0,9};
+    static const volatile Octet did[17]={2,253,128,1,0,0,0,9,26,1,14,128,98,64,205,1,52};
+    static const volatile Octet status[11]={2,253,64,2,0,0,0,3,0,4,1};
+    Octet b[19];
+    int passed=0,v=0;
+    bool ok=request(-1,b)==19;
+    for(int k=0;k<19;k++) if(b[k]!=activation[k]) ok=false;
+    if(ok) passed|=1;
+    for(int k=0;k<17;k++) b[k]=route[k];
+    ok=parse(-1,b,17,v)==RouteOK;
+    b[12]=4;
+    if(ok && parse(-1,b,17,v)==Denied && v==4) passed|=2;
+    for(int k=0;k<19;k++) b[k]=dtc[k];
+    if(parse(0,b,19,v)==Codes && v==1 && parse(0,b,18,v)==Invalid) passed|=4;
+    for(int k=0;k<17;k++) b[k]=did[k];
+    if(parse(6,b,17,v)==Reading && v==308 && parse(7,b,17,v)==Invalid) passed|=8;
+    for(int k=0;k<11;k++) b[k]=status[k];
+    ok=parseCheck(true,b,11,v)==0 && v==1025;
+    b[3]=4; b[7]=1; b[8]=1;
+    if(ok && parseCheck(false,b,9,v)==PowerReady) passed|=16;
+    return passed;
+}

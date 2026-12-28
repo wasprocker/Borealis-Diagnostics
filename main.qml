@@ -11,6 +11,19 @@ Item {
     property int touchY: 0
     property int layoutState: 0
     property int nativeReady: 0
+    property int localMask: -1
+    property int quickMode: 0
+    property int heldOpen: 0
+    property bool displayOK: D.displayTest()
+    property string testedAt: ""
+    property string localResult: {
+        if(localMask<0) return "Waiting for Sensus"
+        var names=["TX","Route","DTC","Values","UDP","Display"]
+        var failed=[]
+        var bits=localMask | (displayOK?32:0)
+        for(var i=0;i<6;i++) if(!(bits & (1<<i))) failed.push(names[i])
+        return failed.length?"Failed   /   "+failed.join(", "):"6/6 passed"
+    }
     property int uptime: -1
     property int freeMB: -1
     property int phase: 0
@@ -51,15 +64,16 @@ Item {
     property int routeTx: 0
     property int routeRx: 0
     property int routeMs: -1
-    property string routeStats: routeMs<0?(step===2 && busy?"Waiting for reply":"No routing data"):"TX "+routeTx+"/19 B    RX "+routeRx+" B    "+routeMs+" ms"
+    property string routeStats: routeMs<0?(step===2 && busy?"Waiting for reply":"No routing data"):"TX "+routeTx+(quickMode?" B":"/19 B")+"    RX "+routeRx+" B    "+routeMs+" ms"
     property bool previous: false
     property bool listLimited: total>listed
     property string stageNote: checking ? (powerState===-2?"Checking diagnostic power mode":"Checking DoIP connection capacity") :
+                               phase===12 ? "TCP stayed open. No activation or module requests sent." :
                                phase===5 && detail===-4 ? "TCP   /   Closed before send    /    "+routeStats :
                                phase===8 && detail===-5 ? "Data before send    /    "+routeStats :
                                phase===5 && detail===0 && step===2 ? "TCP   /   Closed after send    /    "+routeStats :
                                D.note(phase,detail,done,samples,step,progress)
-    property string summary: !canScan?"Waiting for Sensus":checking?"Checking gateway":phase===5 && powerState!==-1?"Module scan unavailable":(phase===4 && incomplete)?"Partial results":(phase===4 && listLimited)?"Code list limited":(phase===4 && notRun)?"Tests incomplete":D.message(phase,detail)
+    property string summary: !canScan?"Waiting for Sensus":checking?"Checking gateway":phase===12?"Quick check finished":quickMode && phase===2?"Checking TCP":quickMode && phase===5 && powerState!==-1?"Quick check: TCP closed":phase===5 && powerState!==-1?"Module scan unavailable":(phase===4 && incomplete)?"Partial results":(phase===4 && listLimited)?"Code list limited":(phase===4 && notRun)?"Tests incomplete":D.message(phase,detail)
     property bool confirm: false
     property bool busy: phase>0 && phase<4
     property bool canScan: nativeReady===1 && (layoutState===3 || layoutState===4)
@@ -72,7 +86,7 @@ Item {
     property color ink: "#f1f7fa"
     property color dim: "#a6bbc9"
     signal fullScreenAsked()
-    signal scanAsked()
+    signal scanAsked(int mode)
     signal cancelAsked()
     ListModel { id: modules }
     ListModel { id: values }
@@ -102,7 +116,7 @@ Item {
     onPhaseChanged: {
         if(phase>0 && phase<4) step=phase
         if(phase>=4) stamp=Qt.formatDateTime(new Date(),"dd MMM  hh:mm")
-        if(phase===5 && powerState!==-1) {
+        if((phase===5 && powerState!==-1) || (quickMode && phase>=4)) {
             tab=3
             scroll.cancelFlick(); scroll.contentY=0
         }
@@ -129,9 +143,20 @@ Item {
         if(i<6) modules.set(i,{result:val,tone:tone})
         else values.set(i-6,{result:val,tone:tone})
     }
-    function start() {
+    function runLocal() {
+        if(!canScan || busy || confirm) return
+        localMask=-1
+        displayOK=D.displayTest()
+        scanAsked(3)
+        testedAt=Qt.formatDateTime(new Date(),"hh:mm:ss")
+    }
+    function start(mode) {
         if(!canScan || busy || !confirm) return
-        confirm=false; resetData(); scanAsked()
+        confirm=false; resetData()
+        displayOK=D.displayTest()
+        testedAt=Qt.formatDateTime(new Date(),"hh:mm:ss")
+        if(mode===2) tab=3
+        scanAsked(mode)
     }
     onTabChanged: {
         scroll.cancelFlick(); scroll.contentY=0
@@ -237,7 +262,7 @@ Item {
                 Column {
                     visible: tab===3; width: parent.width; spacing: 9
                     Text { height: 4; text: "" }
-                    Text { font.pixelSize: 22; color: ink; text: "Pontus Diagnostics 0.3.5    /    198.18.32.1    /    13400" }
+                    Text { font.pixelSize: 22; color: ink; text: "Pontus Diagnostics 0.3.6    /    198.18.32.1    /    13400" }
                     Repeater {
                         model: 4
                         Rectangle {
@@ -245,24 +270,39 @@ Item {
                             property int elapsed: [unit.tcpMs,unit.routeMs,unit.powerMs,unit.entityMs][index]
                             property string result: [
                                 unit.tcpMs>=0?"Opened":unit.step===1?(unit.busy?"Opening...":unit.phase===9?"Stopped":"Did not open"):"Not run",
-                                unit.powerState!==-1?(unit.routeTx?"Closed after send":"Closed before send"):
+                                unit.heldOpen?"Open at check":unit.powerState!==-1?(unit.routeTx?"Closed after send":"Closed before send"):
                                     unit.step===3?"Accepted":unit.step!==2?"Not run":unit.busy?"Waiting...":unit.phase===7?"Refused":unit.phase===9?"Stopped":"No activation",
                                 unit.powerLabel,unit.entityLabel][index]
                             Text { x: 13; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 19; color: dim
-                                text: ["TCP connection","TCP routing","UDP power mode","UDP capacity"][index] }
+                                text: ["TCP connection",unit.quickMode?"TCP hold":"TCP routing","UDP power mode","UDP capacity"][index] }
                             Text { x: 222; width: parent.width-338; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter
                                 font.pixelSize: 20; color: ink; text: parent.result }
                             Text { anchors.right: parent.right; anchors.rightMargin: 13; anchors.verticalCenter: parent.verticalCenter
                                 font.pixelSize: 18; color: dim; text: parent.elapsed<0?"":parent.elapsed+" ms" }
                         }
                     }
-                    Text { font.pixelSize: 19; color: dim; text: "TCP routing    /    "+unit.routeStats }
+                    Text { font.pixelSize: 19; color: dim; text: (unit.quickMode?"Quick check":"TCP routing")+"    /    "+unit.routeStats }
+                    Rectangle {
+                        width: body.width; height: 85; radius: 8; color: "#152735"
+                        Text { x: 13; y: 10; font.pixelSize: 19; color: dim
+                            text: "App self-test (offline)"+(testedAt?"    /    "+testedAt:"") }
+                        Text { x: 13; y: 40; font.pixelSize: 19; color: unit.localMask===31 && unit.displayOK?mint:amber
+                            width: parent.width-210; wrapMode: Text.Wrap; text: unit.localResult }
+                        Rectangle {
+                            objectName: "selfTestButton"
+                            anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
+                            width: 166; height: 57; radius: 8; color: canScan && !busy?"#264b58":"#203343"
+                            Text { anchors.centerIn: parent; text: "Self-test"; color: canScan && !busy?mint:dim; font.pixelSize: 21; font.bold: true }
+                            MouseArea { anchors.fill: parent; enabled: canScan && !busy; onClicked: unit.runLocal() }
+                        }
+                    }
                     Text { font.pixelSize: 19; color: dim; width: parent.width; wrapMode: Text.Wrap
-                        text: powerState!==-1 ? "TCP closed without a reply. No modules were queried. UDP status alone cannot confirm module access." :
+                        text: quickMode ? "Quick check sends no TCP data. UDP status and offline tests cannot confirm module access." :
+                              powerState!==-1 ? "TCP closed without a reply. No modules were queried. UDP status alone cannot confirm module access." :
                               "If TCP closes without a reply, the app checks diagnostic readiness and connection capacity over UDP." }
                     Text { font.pixelSize: 19; color: dim; text: "Uptime    "+(uptime<0?"Unknown":uptime+" min")+"       HDD3 free    "+(freeMB<0?"Unknown":freeMB+" MB") }
                     Text { width: parent.width; font.pixelSize: 18; color: dim; wrapMode: Text.Wrap
-                        text: "Times include polling delays. Unread means no valid result. No data leaves the car." }
+                        text: "Offline checks use sample data only. Unread means no valid result. Times include polling delays." }
                 }
             }
         }
@@ -296,14 +336,14 @@ Item {
                 anchors.centerIn: parent; width: parent.width-84; spacing: 18
                 Text { color: ink; font.pixelSize: 30; font.bold: true; text: "Is the car parked?" }
                 Text { color: dim; width: parent.width; font.pixelSize: 22; wrapMode: Text.Wrap
-                    text: "Read-only scan. If TCP closes silently, up to two UDP status checks follow. Stay parked. Stop if a warning appears. No motion detection." }
+                    text: "Quick check tests TCP and UDP only. Full scan can also read modules. Both replace the previous scan. Stay parked and stop if a warning appears." }
                 Row {
                     spacing: 16
                     Repeater {
-                        model: 2
-                        Rectangle { width: (panel.width-100)/2; height: 66; radius: 9; color: index?mint:"#2a4052"
-                            Text { anchors.centerIn: parent; font.pixelSize: 21; color: index?"#062329":ink; text: index?"Parked, start scan":"Cancel" }
-                            MouseArea { anchors.fill: parent; onClicked: { if(index) unit.start(); else unit.confirm=false } }
+                        model: 3
+                        Rectangle { width: (panel.width-116)/3; height: 66; radius: 9; color: index===2?mint:index===1?"#265765":"#2a4052"
+                            Text { anchors.centerIn: parent; font.pixelSize: 21; color: index===2?"#062329":ink; text: ["Cancel","Quick check","Full scan"][index] }
+                            MouseArea { anchors.fill: parent; onClicked: { if(index) unit.start(index===1?2:1); else unit.confirm=false } }
                         }
                     }
                 }

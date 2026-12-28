@@ -5,6 +5,12 @@ var fields=["Starter battery","Charge","Auxiliary battery","Gearbox oil","Boost 
 var sources=["CEM  40CD","CEM  4028","CEM  417E","TCM  DA3B","ECM  0341","CCM  9843","DIM  D903","CEM  4090"]
 var units=["V","%","V","°C","°C","°C","km","A"]
 function hex(x,n) { return ("00000000"+x.toString(16).toUpperCase()).slice(-n) }
+function displayTest() {
+    var raw=[308,753,126,65531,98,101,8432,8192]
+    var expected=["12.70","75.3","12.6","-5","21.3","20.8","8432","0.00"]
+    for(var i=0;i<8;i++) if(convert(i,raw[i])!==expected[i]) return false
+    return convert(1,65535)===null && hex(0x30100,6)==="030100" && status(9)==="Failed last test / Confirmed"
+}
 function convert(i,x) {
     if (i<0 || i>=8 || Math.floor(i)!==i || x<0 || x>65535 || Math.floor(x)!==x) return null
     if ((i===2 || i===4 || i===5) && x>255) return null

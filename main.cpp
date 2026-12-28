@@ -23,7 +23,9 @@ class Reader : public QObject {
     unsigned began, since, gap, last, limit;
     Octet rx[MAX_FRAME], tx[ROUTE_SIZE];
     unsigned routeStart;
-    bool routing;
+    bool routing, quickHeld;
+    enum Mode { FullScan=1, QuickCheck=2, LocalOnly=3 };
+    bool quick;
     enum Check { None, Power, Entity } check;
     int routeTx,routeRx;
     unsigned wsa[128];
@@ -72,7 +74,8 @@ class Reader : public QObject {
             return;
         }
         // A UDP response never authorizes a module read.
-        finish(5,routeTx?0:-4);
+        if(quickHeld) finish(12);
+        else finish(5,routeTx?0:-4);
     }
     void beginCheck(Check kind) {
         endRoute();
@@ -173,13 +176,19 @@ protected:
         // Check the connected socket before the first activation byte. A local
         // send can succeed even when a close is already queued for reading.
         if(routing && length==ROUTE_SIZE && sent==0) {
-            if(now-routeStart<150) return;
             char first;
             int n=recv(sock,&first,1,0);
             if(n==0) { beginCheck(Power); return; }
             if(n>0) { routeRx+=n; finish(8,-5); return; }
             int err=WSAGetLastError();
             if(err!=10035) { finish(5,err); return; }
+            if(now-routeStart<150) return;
+            if(quick) {
+                quickHeld=true;
+                prop("heldOpen",1);
+                beginCheck(Power);
+                return;
+            }
         }
         if(sent<length) {
             int n=send(sock,(const char*)tx+sent,length-sent,0);
@@ -214,12 +223,16 @@ public:
     void stop() { if(clockId) finish(9); }
     void local() {
         unsigned long long bytes=0;
+        prop("localMask",localProtocolTests());
         prop("uptime",(int)(GetTickCount()/60000U));
         prop("freeMB",GetDiskFreeSpaceExW(L"\\HDD3\\",&bytes,0,0)?(int)(bytes>>20):-1);
     }
-    void start() {
-        if(clockId) return;
+    void start(int mode) {
+        if(clockId || mode<FullScan || mode>LocalOnly) return;
         local();
+        if(mode==LocalOnly) return;
+        quick=mode==QuickCheck; quickHeld=false;
+        prop("quickMode",quick?1:0); prop("heldOpen",0);
         prop("tcpMs",-1);
         prop("powerState",CheckIdle); prop("powerDetail",0); prop("powerMs",-1);
         prop("entityState",CheckIdle); prop("entityDetail",0); prop("entityMs",-1);
@@ -249,7 +262,7 @@ public:
     }
 };
 static Reader *reader;
-void beginRead() { if(reader) reader->start(); }
+void beginRead(int mode) { if(reader) reader->start(mode); }
 void endRead() { if(reader) reader->stop(); }
 
 extern "C" int ihu_main() {

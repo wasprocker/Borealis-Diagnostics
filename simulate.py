@@ -29,6 +29,8 @@ TESTER = b'\x0e\x80'
 ROUTE = TESTER + bytes(9)
 # Expected power state, entity state, attempted UDP connections, sent datagrams.
 CHECKS={
+    'quick_open':(1,0,2,2), 'quick_closed':(1,0,2,2), 'quick_quiet':(-3,-3,2,2),
+    'quick_nack':(-7,-1,1,1),
     'early_close':(-3,-3,2,2), 'route_close':(1,0,2,2),
     'not_ready':(0,1,2,2), 'no_support':(2,-3,2,2),
     'capacity_only':(-3,0,2,2), 'power_nack':(-7,-1,1,1),
@@ -127,16 +129,16 @@ class Gateway:
             self.packets.append(packet)
             m=self.mode
             if len(self.packets)==1:
-                if m=='power_nack': self.rx=frame(0,bytes([1]))
+                if m in ('power_nack','quick_nack'): self.rx=frame(0,bytes([1]))
                 elif m=='power_invalid': self.rx=frame(0x4004,bytes([3]))
-                elif m not in ('early_close','capacity_only','stop_power','udp_error'):
+                elif m not in ('early_close','capacity_only','stop_power','udp_error','quick_quiet'):
                     self.rx=frame(0x4004,bytes([{'not_ready':0,'no_support':2}.get(m,1)]))
             elif m=='entity_nack': self.rx=frame(0,bytes([4]))
             elif m=='entity_invalid': self.rx=frame(0x4002,bytes([1,1,2]))
             elif m=='not_ready': self.rx=frame(0x4002,bytes([1,1,1]))
-            elif m in ('route_close','capacity_only'): self.rx=frame(0x4002,bytes([0,4,1,0,0,4,0]))
+            elif m in ('route_close','capacity_only','quick_open','quick_closed'): self.rx=frame(0x4002,bytes([0,4,1,0,0,4,0]))
             return 8
-        assert self.checked and self.mode not in ('early_close','early_data','early_reset')
+        assert self.checked and self.mode not in ('early_close','early_data','early_reset') and not self.mode.startswith('quick_')
         self.started_tx=True
         if self.mode=='send_error': return arm.sock_fail(p,10054)
         if self.mode=='send_zero': return 0
@@ -233,7 +235,7 @@ class Gateway:
         if not self.started_tx:
             assert p.arg(2)==1
             self.checked=True
-            if self.mode in CHECKS and self.mode!='route_close': return 0
+            if self.mode in CHECKS and self.mode not in ('route_close','quick_open','quick_quiet','quick_nack'): return 0
             if self.mode=='early_reset': return arm.sock_fail(p,10054)
             if self.mode=='early_data':
                 p.uc.mem_write(p.arg(1),bytes([2]))
@@ -292,6 +294,16 @@ def run(cpu,tmp,exe,gateway):
     assert prop['nativeReady']==1 and prop['freeMB']==4096 and gateway.attempts==attempts
     def emit(name):
         unit.emit(proc,name+'()')
+    def scan(mode):
+        # The upstream helper only models zero-argument Qt slots. Pass a real
+        # int via argv[1] and dispatch through the packaged Qt meta-object.
+        unit.run(until=lambda:thread.inside=='exec')
+        receiver,slot=qt['links']['scanAsked(int)']
+        assert slot=='onGesture(int)'
+        argv=proc.alloc(16)
+        proc.w32(argv,0,argv+8,mode,0)
+        unit.call(proc,thread,proc.u32(proc.u32(receiver)+8),receiver,0,4,argv)
+        unit.run(until=lambda:thread.inside=='exec')
     def layout(state):
         qt['told']=[]
         emit('notifyWillSetWidgetState')
@@ -309,6 +321,12 @@ def run(cpu,tmp,exe,gateway):
     assert any(v.startswith('requestFullScreenView') for v in qt['told'])
     layout(4)
     assert prop['safeHeight']==856 and gateway.attempts==attempts
+    assert prop['localMask']==31
+    for action in (0,3,4,-1):
+        gateway.reset('local')
+        scan(action)
+        assert not gateway.open and gateway.attempts==attempts
+        assert gateway.trace==([['localMask',31],['uptime',prop['uptime']],['freeMB',4096]] if action==3 else [])
     print('PASS',cpu,'boot, tile name, layout, HMI replies, full screen and no auto-scan',flush=True)
     cases={}
     traces={}
@@ -327,12 +345,16 @@ def run(cpu,tmp,exe,gateway):
             ('route_close',5,0,0,0),('route_partial',5,0,0,0),
             ('early_close',5,-4,0,0),('early_data',8,-5,0,0),('early_reset',5,10054,0,0),
             *[(m,9 if m in ('stop_power','hide_entity') else 5,0 if m in ('stop_power','hide_entity') else -4,0,0)
-              for m in CHECKS if m not in ('early_close','route_close')],
+              for m in CHECKS if m not in ('early_close','route_close') and not m.startswith('quick_')],
+            ('quick_open',12,0,0,0),('quick_closed',5,-4,0,0),
+            ('quick_quiet',12,0,0,0),('quick_nack',12,0,0,0),
             ('header_nack',11,4,0,0),('send_zero',5,-3,0,0),
             ('hidden',9,0,0,0),('partial',4,0,14,15),('fragmented',4,0,14,15)]:
         gateway.reset(mode)
         attempts=gateway.attempts
-        emit('scanAsked')
+        quick=mode.startswith('quick_')
+        scan(2 if quick else 1)
+        assert prop['quickMode']==int(quick) and prop['localMask']==31
         if mode=='cancel': emit('cancelAsked')
         if mode=='hidden': layout(2)
         if mode in ('stop_power','hide_entity'):
@@ -356,8 +378,9 @@ def run(cpu,tmp,exe,gateway):
             elapsed=ctypes.c_int32(prop[key+'Ms']).value
             assert (elapsed<0)==(state in (-6,-1))
             if state==-3: assert elapsed>=1500
-        assert prop['powerDetail']=={'power_nack':1,'udp_blocked':10013,'udp_error':10054}.get(mode,0)
-        assert prop['entityDetail']=={'route_close':1025,'capacity_only':1025,'not_ready':257,'entity_nack':4}.get(mode,0)
+        assert prop['powerDetail']=={'power_nack':1,'quick_nack':1,'udp_blocked':10013,'udp_error':10054}.get(mode,0)
+        assert prop['entityDetail']=={'route_close':1025,'capacity_only':1025,'quick_open':1025,'quick_closed':1025,'not_ready':257,'entity_nack':4}.get(mode,0)
+        assert prop['heldOpen']==int(phase==12)
         assert gateway.closed==gateway.attempts and not gateway.open
         actual=[]
         fields={}
@@ -394,15 +417,22 @@ def run(cpu,tmp,exe,gateway):
             assert (tx,rx,ms)==(0,0,-1),(mode,tx,rx,ms)
         elif mode.startswith('early_') or (mode in CHECKS and mode!='route_close'):
             assert gateway.checked and not gateway.started_tx
-            assert (tx,rx)==(0,int(mode=='early_data')) and ms>=150,(mode,tx,rx,ms)
+            assert (tx,rx)==(0,int(mode=='early_data')) and ms>=0,(mode,tx,rx,ms)
+            if phase==12: assert ms>=150
         else:
             assert tx==(0 if mode in ('send_zero','send_error') else 19),(mode,tx)
             assert rx==dict(send_zero=0,send_error=0,route_close=0,route_partial=5,timeout=0,
                            header_nack=9,fragmented=21).get(mode,17),(mode,rx)
             assert ms>=150
         cases[mode]=dict(phase=phase,detail=detail,queries=queries,events=events,routeTx=tx,routeRx=rx,routeMs=ms)
-        cases[mode].update(powerState=power,entityState=entity,statusRequests=packets)
+        cases[mode].update(powerState=power,entityState=entity,statusRequests=packets,quick=quick,localMask=prop['localMask'])
         traces[mode]=gateway.trace
+        if mode=='success':
+            saved=prop.copy()
+            gateway.reset('local')
+            scan(3)
+            assert prop.get('phase')==4 and not gateway.open and gateway.attempts==attempts+1
+            assert all(prop[k]==v for k,v in saved.items() if k not in ('uptime','freeMB'))
         print('PASS',cpu,mode,cases[mode],flush=True)
     if cpu=='3.0':
         (BUILD/'replay.json').write_text(json.dumps(traces))
