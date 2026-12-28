@@ -6,13 +6,13 @@
     {
       "id": "0x000000B7",
       "name": "Pontus Diagnostics",
-      "version": "0.3.4",
-      "versionCode": 304,
-      "summary": "Read-only fault codes and eight readings for Sensus IHU 3.0. Experimental, simulator tested only. Vehicle access unverified. Parked use only.",
+      "version": "0.3.5",
+      "versionCode": 305,
+      "summary": "Read-only connection checks for IHU 3.0. Fault codes and readings require gateway access, still unverified. Experimental. Parked use only.",
       "author": "wasprocker",
-      "url": "packages/0x000000B7-0.3.4.zip",
-      "size": 54879,
-      "sha256": "c36bdbbf8aa0633ed2ffa413ab795903e36f687660c17fbfcca9d9a10aa7b405",
+      "url": "packages/0x000000B7-0.3.5.zip",
+      "size": 56360,
+      "sha256": "3a0c155003236a51e33eb31b01e46fe6aec93bca36f993ff660bc739cd9c161e",
       "ihu": [
         "3.0"
       ]
