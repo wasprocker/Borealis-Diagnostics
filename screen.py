@@ -101,6 +101,9 @@ faults=root.findChild(QObject,'faultList')
 assert faults is not None
 def cards():
     return [child for child in faults.property('contentItem').childItems() if child.objectName()=='faultCard']
+def legend_text():
+    header=faults.property('headerItem')
+    return next(t.property('text') for t in header.childItems() if t.objectName()=='faultLegend')
 stages={'tcp_timeout':'TCP connection','timeout':'Gateway routing','security':'UDS NRC 0x33',
         'denied':'Routing reply 0x04','route_nack':'DoIP NACK 0x06','read_error':'ECM',
         'send_error':'Gateway routing','tcp_refused':'10061','oversize':'ECM','deadline':'9843'}
@@ -122,9 +125,10 @@ for key in traces:
         snapshot('untested')
     if key=='priority':
         assert root.property('total')==35 and root.property('listed')==32 and root.property('notRun')==3
-        assert root.property('truncated') and root.property('summary')=='Code list limited'
+        assert root.property('listLimited') and root.property('summary')=='Code list limited'
         click(269,228)
         assert 0<len(cards())<32,len(cards())
+        assert 'Showing 32 of 35 codes' in legend_text() and '3 incomplete tests excluded' in legend_text(),legend_text()
         snapshot('priority')
         QMetaObject.invokeMethod(faults,'positionViewAtEnd')
         QTest.qWait(120)
@@ -149,11 +153,13 @@ assert not root.property('previous') and not root.property('stamp')
 replay('tcp_refused')
 assert all(root.property(k)==0 for k in ('done','total','notRun','listed','samples'))
 assert faults.property('count')==0
+assert legend_text()=='No fault memories read yet.'
 snapshot('refused')
 click(670,40)
 click(535,510)
 replay('success')
 assert root.property('done')==6 and root.property('samples')==8 and root.property('listed')==1
+assert legend_text()=='UDS codes and test status.'
 QTest.qWait(50)
 assert not warnings, warnings
 print('QML tabs, status handling, compact layout and confirmation passed.')

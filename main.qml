@@ -28,9 +28,9 @@ Item {
     property int notRun: 0
     property int step: 0
     property bool previous: false
-    property bool truncated: total>listed
+    property bool listLimited: total>listed
     property string stageNote: D.note(phase,detail,done,samples,step,progress)
-    property string summary: !canScan?"Waiting for Sensus":(phase===4 && incomplete)?"Partial results":(phase===4 && truncated)?"Code list limited":(phase===4 && notRun)?"Tests incomplete":D.message(phase,detail)
+    property string summary: !canScan?"Waiting for Sensus":(phase===4 && incomplete)?"Partial results":(phase===4 && listLimited)?"Code list limited":(phase===4 && notRun)?"Tests incomplete":D.message(phase,detail)
     property bool confirm: false
     property bool busy: phase>0 && phase<4
     property bool canScan: nativeReady===1 && (layoutState===3 || layoutState===4)
@@ -204,7 +204,7 @@ Item {
                 Column {
                     visible: tab===3; width: parent.width; spacing: 15
                     Text { height: 4; text: "" }
-                    Text { font.pixelSize: 24; color: ink; text: "Head unit    /    Pontus Diagnostics 0.3.0" }
+                    Text { font.pixelSize: 24; color: ink; text: "Head unit    /    Pontus Diagnostics 0.3.1" }
                     Text { font.pixelSize: 21; color: dim; text: "Uptime    "+(uptime<0?"Unknown":uptime+" min")+"       HDD3 free    "+(freeMB<0?"Unknown":freeMB+" MB") }
                     Text { width: parent.width; font.pixelSize: 20; color: dim; wrapMode: Text.Wrap
                         text: "DoIP   /   198.18.32.1   /   TCP 13400\nAccess from this head unit is unverified. A failed connection says nothing about the health of the car.\n\nNRC means a module refused a request. Unread means no valid result. No data leaves the car." }
@@ -221,9 +221,9 @@ Item {
             header: Item {
                 width: faults.width; height: legend.height+16
                 Text {
-                    id: legend; width: parent.width; y: 4; color: dim; font.pixelSize: 19; wrapMode: Text.Wrap
-                    text: (truncated?"Showing "+listed+" of "+total+" codes. Limit of 32 per module.":total>0?"UDS codes and test status.":done===0?"No fault memories read yet.":"No fault flags returned. Read "+done+" of 6 modules.")+
-                        (notRun?"  "+notRun+" incomplete test"+(notRun===1?"":"s")+" excluded.":"")
+                    id: legend; objectName: "faultLegend"; width: parent.width; y: 4; color: dim; font.pixelSize: 19; wrapMode: Text.Wrap
+                    text: (unit.listLimited?"Showing "+unit.listed+" of "+unit.total+" codes (max 32 per module).":unit.total>0?"UDS codes and test status.":unit.done===0?"No fault memories read yet.":"No fault flags returned. Read "+unit.done+" of 6 modules.")+
+                        (unit.notRun?"  "+unit.notRun+" incomplete test"+(unit.notRun===1?"":"s")+" excluded.":"")
                 }
             }
             delegate: Rectangle {

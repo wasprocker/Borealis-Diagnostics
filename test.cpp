@@ -10,6 +10,23 @@ int main() {
     assert(priorityOf(0x02)<priorityOf(0x20));
     Octet b[MAX_FRAME]={};
     int v=0;
+    Octet sample[MAX_FRAME]={2,253,0x80,1,0,0,0,11,0x16,0x30,0x0e,0x80,0x59,2,0,1,2,3,0};
+    for (int mask=0;mask<=255;mask++) {
+        sample[14]=(Octet)mask;
+        for (int flags=0;flags<=255;flags++) {
+            sample[18]=(Octet)flags;
+            bool valid=flags!=0 && (flags|mask)==mask;
+            Result result=parse(0,sample,19,v);
+            assert(valid?(result==Codes && v==1):result==Invalid);
+        }
+    }
+    for(int bytes=15;bytes<=MAX_FRAME;bytes++) {
+        put(sample+6,bytes-8);
+        for(int i=18;i<bytes;i+=4) sample[i]=1;
+        Result r=parse(0,sample,bytes,v);
+        assert((bytes-15)%4==0?(r==Codes && v==(bytes-15)/4):r==Invalid);
+    }
+    puts("Pass: 65536 status/mask combinations and 2034 DTC frame lengths");
     assert(request(-3,b)==0 && request(COUNT,b)==0);
     assert(request(-1,b)==15 && word(b+2)==5 && word(b+8)==0xE80);
     put(b+2,6); put(b+6,9); b[12]=16;
