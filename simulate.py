@@ -1,0 +1,251 @@
+"""Run the packaged ARM binary on simulated IHU 3.0 and 3.2 processors.
+All vehicle and disk I/O is synthetic. No firmware or real sockets are used.
+"""
+import ctypes
+import hashlib
+import json
+from pathlib import Path
+import random
+import struct
+import sys
+import tempfile
+from unittest.mock import patch, MagicMock
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parent
+BUILD = ROOT/'build'
+STORE = BUILD/'repository'
+sys.path.insert(0,str(ROOT/'vendor/tests'))
+# The pinned SPAppstore simulator sets Win32 function signatures at import.
+# This test supplies an in-memory disk and does not call any host Win32 API.
+with patch.object(ctypes,'WinDLL',create=True,return_value=MagicMock()):
+    import arm_unit as arm
+arm.k32 = None
+
+NAME = 'Pontus Diagnostics'
+EXE = 'PontusDiagnostics.exe'
+APP = '\\HDD3\\Qt\\0x000000B7\\app\\'
+TESTER = b'\x0e\x80'
+ROUTE = TESTER + bytes(5)
+# Independent fixtures, not derived from the app's query table.
+MODULES = ['1630','1632','1a01','1801','1a11','1631']
+VALUES = [('1a01','40cd','0134'),('1a01','4028','02f1'),('1a01','417e','7e'),
+          ('1632','da3b','003c'),('1630','0341','62'),('1a11','9843','65'),
+          ('1801','d903','20f0'),('1a01','4090','2000')]
+EXPECTED = [bytes.fromhex(m+'1902ff') for m in MODULES]+[bytes.fromhex(m+'22'+did) for m,did,_ in VALUES]
+
+def frame(kind,payload):
+    return struct.pack('>BBHI',2,253,kind,len(payload))+payload
+
+class Gateway:
+    def __init__(self):
+        self.open=False
+        self.mode='idle'
+        self.attempts=0
+        self.closed=0
+        self.trace=[]
+
+    def reset(self,mode):
+        assert not self.open
+        self.mode=mode
+        self.rx=b''
+        self.tx=b''
+        self.routed=False
+        self.alive=False
+        self.queries=[]
+        self.trace=[]
+
+    def socket(self,p,t):
+        assert not self.open and (p.arg(0),p.arg(1),p.arg(2))==(2,1,6)
+        self.open=True
+        return 41
+
+    def connect(self,p,t):
+        assert self.open and arm.address(p,p.arg(1))==('198.18.32.1',13400)
+        self.attempts+=1
+        if self.mode=='blocked': return arm.sock_fail(p,10013)
+        return arm.sock_fail(p,10035)
+
+    def select(self,p,t):
+        assert self.open and p.u32(p.arg(2)+4)==41
+        p.w32(p.arg(3),0)
+        return 1
+
+    def option(self,p,t):
+        assert p.arg(0)==41 and p.arg(2)==0x1007
+        p.w32(p.arg(3),0)
+        return 0
+
+    def send(self,p,t):
+        assert self.open and p.arg(0)==41
+        count=min(p.arg(2),7 if self.mode=='fragmented' else 64)
+        self.tx+=bytes(p.uc.mem_read(p.arg(1),count))
+        if len(self.tx)<8: return count
+        ver,inv,kind,n=struct.unpack('>BBHI',self.tx[:8])
+        assert (ver,inv)==(2,253) and n<=7 and len(self.tx)<=n+8
+        if len(self.tx)==n+8:
+            body,self.tx=self.tx[8:],b''
+            self.respond(kind,body)
+        return count
+
+    def respond(self,kind,data):
+        if kind==5:
+            assert not self.routed and data==ROUTE
+            if self.mode=='timeout': return
+            self.routed=self.mode!='denied'
+            self.rx+=frame(6,TESTER+b'\x10\x01'+bytes([16 if self.routed else 4])+bytes(4))
+            return
+        if kind==8:
+            assert self.routed and self.mode=='fragmented' and data==TESTER
+            self.alive=True
+            return
+        i=len(self.queries)
+        assert self.routed and kind==0x8001 and i<len(EXPECTED)
+        assert data==TESTER+EXPECTED[i], (data.hex(),i)
+        self.queries.append(data.hex())
+        sender=data[2:4]+TESTER
+        if self.mode=='invalid':
+            self.rx+=frame(0x8001,b'\x00\x01'+TESTER+b'\x59\x02\xff')
+            return
+        if self.mode=='disconnect': return
+        if self.mode=='route_nack':
+            self.rx+=frame(0x8003,sender+b'\x06')
+            return
+        self.rx+=frame(0x8002,sender+b'\x00')
+        if self.mode=='fragmented' and i==0:
+            self.rx+=frame(7,b'')+frame(0x8001,sender+b'\x7f\x19\x78')
+        if self.mode=='security':
+            response=b'\x7f\x19\x33'
+        elif self.mode=='partial' and i in (3,7):
+            response=bytes([0x7f,data[4],0x31])
+        elif i<6:
+            response=b'\x59\x02\xff'+(b'\x03\x01\x00\x09' if i==0 else b'')
+        else:
+            response=b'\x62'+data[5:]+bytes.fromhex(VALUES[i-6][2])
+        self.rx+=frame(0x8001,sender+response)
+
+    def receive(self,p,t):
+        assert self.open and p.arg(0)==41
+        if self.mode=='disconnect' and self.queries: return 0
+        if not self.rx: return arm.sock_fail(p,10035)
+        n=min(p.arg(2),len(self.rx),5 if self.mode=='fragmented' else 4096)
+        p.uc.mem_write(p.arg(1),self.rx[:n])
+        self.rx=self.rx[n:]
+        return n
+
+    def close(self,p,t):
+        assert self.open and p.arg(0)==41
+        self.open=False
+        self.closed+=1
+        return 0
+
+    def prop(self,p,t):
+        self.trace.append([p.cstr(p.arg(1)),ctypes.c_int32(p.u32(p.arg(2))).value])
+        return arm.qt_property(p,t)
+
+    def install(self):
+        def disk(p,t):
+            assert p.wstr(p.arg(0))=='\\HDD3\\'
+            p.w32(p.arg(1),0,1)
+            return 1
+        def attributes(p,t):
+            return 0x80 if p.wstr(p.arg(0))==APP+'qml\\main.qml' else arm.INVALID
+        arm.CALLS.update(socket=self.socket,connect=self.connect,send=self.send,recv=self.receive,
+                         select=self.select,getsockopt=self.option,closesocket=self.close,
+                         GetDiskFreeSpaceExW=disk,GetFileAttributesW=attributes)
+        arm.STARTS.insert(0,('?setProperty@',self.prop))
+
+def run(cpu,tmp,exe,gateway):
+    unit=arm.Unit(cpu,tmp,quiet=True)
+    gateway.reset('idle')
+    attempts=gateway.attempts
+    proc=unit.start(APP+EXE,str(exe),'0x000000B7 0x00000004 "" ""')
+    thread=proc.threads[0]
+    unit.run(10,until=lambda:thread.inside=='exec')
+    qt=proc.qt
+    prop=qt['props']
+    assert [v.split()[0] for v in qt['order']]==['app','hmi','source','exec'],qt
+    assert qt['sources']==[APP+'qml\\main.qml'] and 'show' in qt['told']
+    assert prop['safeWidth']==748 and prop['safeHeight']==576 and prop['touchY']==499
+    assert prop['nativeReady']==1 and prop['freeMB']==4096 and gateway.attempts==attempts
+    def emit(name):
+        unit.emit(proc,name+'()')
+    def layout(state):
+        qt['told']=[]
+        emit('notifyWillSetWidgetState')
+        unit.layout={2:(0,0,0,0,0,0,2),3:(8,320,748,576,8,499,3),4:(8,80,748,856,8,80,4)}[state]
+        emit('notifyDidSetWidgetState')
+        assert [s.split()[0] for s in qt['told'] if s.startswith('report')]==[
+            'reportWillSetWidgetStateCompleted','reportDidSetWidgetStateCompleted']
+        assert prop['layoutState']==state
+    emit('frameSwapped')
+    layout(2)
+    assert qt['tile']==(NAME,APP+'tile_icon.png') and 'hide' in qt['told'],qt['tile']
+    layout(3)
+    assert 'show' in qt['told']
+    emit('fullScreenAsked')
+    assert any(v.startswith('requestFullScreenView') for v in qt['told'])
+    layout(4)
+    assert prop['safeHeight']==856 and gateway.attempts==attempts
+    print('PASS',cpu,'boot, tile name, layout, HMI replies, full screen and no auto-scan',flush=True)
+    cases={}
+    traces={}
+    for mode,phase,detail,queries,events in [
+            ('success',4,0,14,15),('blocked',5,10013,0,0),('denied',7,4,0,0),
+            ('timeout',6,0,0,0),('invalid',8,0,1,0),('route_nack',10,6,1,1),
+            ('disconnect',5,0,1,0),('security',7,51,1,1),('cancel',9,0,0,0),
+            ('hidden',9,0,0,0),('partial',4,0,14,15),('fragmented',4,0,14,15)]:
+        gateway.reset(mode)
+        attempts=gateway.attempts
+        emit('scanAsked')
+        if mode=='cancel': emit('cancelAsked')
+        if mode=='hidden': layout(2)
+        unit.run(38,until=lambda:prop.get('phase',0)>=4 and thread.inside=='exec')
+        assert prop.get('phase')==phase and prop['detail']==detail,(mode,prop,unit.log[-5:])
+        assert len(gateway.queries)==queries and gateway.attempts==attempts+1
+        assert gateway.closed==gateway.attempts and not gateway.open
+        actual=[]
+        fields={}
+        for key,val in gateway.trace:
+            fields[key]=val
+            if key=='serial': actual.append((fields['slotIndex'],fields['kind'],fields['payload'],fields['flags']))
+        assert len(actual)==events,(mode,actual)
+        if mode in ('success','fragmented','partial'):
+            expected=[(0,1,0x030100,9)]+[(i,2,int(i==0),0) for i in range(6)]
+            expected += [(i+6,5,int(row[2],16),0) for i,row in enumerate(VALUES)]
+            if mode=='partial':
+                expected[4]=(3,3,49,0)
+                expected[8]=(7,3,49,0)
+            assert actual==expected,(mode,actual)
+        if mode=='fragmented': assert gateway.alive
+        if mode=='hidden': layout(4)
+        proc.check_all()
+        cases[mode]=dict(phase=phase,detail=detail,queries=queries,events=events)
+        traces[mode]=gateway.trace
+        print('PASS',cpu,mode,cases[mode],flush=True)
+    if cpu=='3.0':
+        (BUILD/'replay.json').write_text(json.dumps(traces))
+    return dict(model=cpu,processor='Cortex-A9' if cpu=='3.0' else 'Cortex-A15',
+                lifecycle='pass',scenarios=cases,simulated_calls=unit.calls)
+
+if __name__=='__main__':
+    random.seed(3017)
+    index=json.loads((STORE/'spappstore.json').read_text())
+    app=index['apps'][0]
+    archive=STORE/app['url']
+    assert hashlib.sha256(archive.read_bytes()).hexdigest()==app['sha256']
+    assert app['name']==NAME and app['id'].lower()=='0x000000b7' and app['ihu']==['3.0']
+    gateway=Gateway()
+    gateway.install()
+    report={'scope':'ARM instructions, simulated HMI/CE and in-memory gateway. No vehicle or firmware.',
+            'version':app['version'],'package_sha256':app['sha256'],'runs':[]}
+    with tempfile.TemporaryDirectory() as tmp, ZipFile(archive) as z:
+        assert z.testzip() is None
+        exe=Path(tmp)/EXE
+        exe.write_bytes(z.read(EXE))
+        assert exe.read_bytes()==(BUILD/'pkg'/EXE).read_bytes()
+        for f in ('qml/main.qml','qml/Data.js','tile_icon.png','ManifestFile.ini'):
+            assert z.read(f)==(BUILD/'pkg'/f).read_bytes()
+        for cpu in ('3.0','3.2'):
+            report['runs'].append(run(cpu,tmp,exe,gateway))
+    (BUILD/'simulation.json').write_text(json.dumps(report,indent=2)+'\n')

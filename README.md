@@ -1,10 +1,10 @@
-# Borealis Diagnostics
+# Pontus Diagnostics
 
 Experimental, stand-alone read-only Sensus tile for IHU 3.0. No dongle, phone, laptop, cloud login or background service. **Untested in a vehicle.** This project is independent of Volvo and V-Tool. Unofficial software can damage a head unit. Bench testing is recommended before vehicle use.
 
 ## Test build
 
-For an existing, working Homebrew installation only. In Repositories, add `wasprocker/Borealis-Diagnostics` once the build has published the package. Check for **Borealis**, ID `0x000000B7`. Cancel if the ID is already in use by another app. The index is public and excluded from Discover. No firmware or Homebrew update is included. The [Homebrew author](https://github.com/aaayd/SPAppstore) warns about restart loops on IHU 3.0/3.1 with old releases (1.1.3 and earlier).
+For an existing, working Homebrew installation only. In Repositories, add `wasprocker/Borealis-Diagnostics` or refresh it if already added. Check for **Pontus Diagnostics**, ID `0x000000B7`. Homebrew checks both package ID and name. If the previous Borealis 0.1.x test tile is installed, remove that tile in Installed before installing the renamed build. Cancel if the ID belongs to an unrelated app. The repository address stays the same. The index is public and excluded from Discover. No firmware or Homebrew update is included. The [Homebrew author](https://github.com/aaayd/SPAppstore) warns about restart loops on IHU 3.0/3.1 with old releases (1.1.3 and earlier).
 
 Only use while parked. Opening the tile reads local uptime and HDD3 free space. **Scan car** asks for parking confirmation before a single pass, limited to 30 seconds. Stop cancels the connection. Scanning stops when hidden. There is no motion interlock. Stop if a warning appears. Results are snapshots, kept in memory until a new scan or process exit. Do not rely on this tool for safety or repair decisions.
 
@@ -20,7 +20,25 @@ Only use while parked. Opening the tile reads local uptime and HDD3 free space. 
 
 Python 3.12, Git, Node and a C++ compiler. Run `python -m pip install ziglang==0.17.1 Pillow`, then `python build.py`. The builder checks out the pinned [SPAppstore](https://github.com/aaayd/SPAppstore/tree/a5ff9c18846f41927f01d5d5110e9dc9ea142e59) toolchain, adapts the shell, cross-compiles for Cortex-A9, runs the upstream PE checks and checks the Homebrew index in `build/repository`. The repository ZIP is for Homebrew, not for direct USB flashing.
 
-Run `c++ test.cpp -o test && ./test` and `node test-data.js`. For the screen test install PyQt5 and run `python screen.py` after building. Synthetic test events only exist in the desktop test harness. Desktop Qt 5.15 is different from the IHU's Qt 5.1.
+## Simulator
+
+Install Python 3.12 with `python -m pip install ziglang==0.17.1 Pillow unicorn==2.1.4 PyQt5==5.15.11`. Run from a fresh checkout with Git and a C++ compiler. The first build fetches the pinned upstream code.
+
+```sh
+c++ test.cpp -o test && ./test
+node test-data.js
+python build.py
+python simulate.py
+python screen.py
+```
+
+[ARM results](preview/simulation.json) · [Modules](preview/modules.png) · [Faults](preview/faults.png) · [Readings](preview/readings.png) · [Compact view](preview/compact.png)
+
+Each screenshot uses simulated data. The simulator executes the packaged ARM binary with SPAppstore's Unicorn framework. Windows CE, Qt calls, the HMI and the diagnostic gateway are simulated. No live sockets, firmware or user data are needed. The 3.0 profile uses Cortex-A9. The 3.2 profile uses Cortex-A15 as an additional compatibility check only. The package targets 3.0.
+
+The desktop test replays the ARM program's property changes into the real QML in Qt 5.15. This checks layout and touch controls separately from the native code. It does not show that Qt 5.1 will load the app in a particular car or that a real gateway will accept diagnostics.
+
+The [OpenIHU QEMU instructions](https://github.com/x119/OpenIHU/blob/main/sdk/docs/emulator.md) require a separate kit and private firmware. The guide says QtArbiter does not start in that setup. These ARM and desktop tests are a separate simulation, not a boot of Volvo firmware. Never upload firmware into this public repository.
 
 ## Evidence and notices
 

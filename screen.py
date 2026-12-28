@@ -1,5 +1,5 @@
 """Exercise the actual QML offscreen with synthetic events. Nothing talks to a vehicle."""
-import os
+import os, json
 os.environ['QT_QPA_PLATFORM']='offscreen'
 os.environ['QT_QUICK_BACKEND']='software'
 from pathlib import Path
@@ -45,17 +45,18 @@ click(670,40)
 assert root.property('confirm')
 click(207,510)
 assert not root.property('confirm')
-p('phase',3)
-def send(n,index,kind,x,flags=0):
-    for k,t in [('slotIndex',index),('kind',kind),('payload',x),('flags',flags),('serial',n)]:
-        assert p(k,t)
-send(1,0,1,0x030100,9)
-for i in range(6):
-    send(2+i,i,2,int(i==0))
-for i,x in enumerate([308,753,126,60,98,101,8432,8192]):
-    send(8+i,i+6,5,x)
+traces=json.loads(Path('build/replay.json').read_text())
+def replay(scenario):
+    for k,v in traces[scenario]:
+        assert p(k,v),k
+    QTest.qWait(80)
+asked=[]
+root.scanAsked.connect(lambda:asked.append('scan'))
+click(670,40)
+click(535,510)
+assert asked==['scan'] and not root.property('confirm')
+replay('success')
 assert root.property('total')==1 and root.property('done')==6 and root.property('samples')==8
-p('phase',4)
 for i,name in enumerate(['modules','faults','readings','system']):
     click(92+178*i,228)
     assert root.property('tab')==i
@@ -65,8 +66,8 @@ p('safeHeight',576)
 p('touchY',179)
 QMetaObject.invokeMethod(root,'resetData')
 assert root.property('total')==0 and root.property('done')==0
-p('detail',10013)
-p('phase',5)
+replay('blocked')
+assert root.property('phase')==5 and root.property('detail')==10013
 click(95,365)
 assert root.property('tab')==0
 snapshot('compact')
@@ -74,6 +75,13 @@ click(665,221)
 assert root.property('confirm')
 p('layoutState',2)
 assert not root.property('confirm')
+p('layoutState',4)
+p('safeHeight',856)
+for key in ('partial','denied','fragmented','cancel','invalid','timeout','security','route_nack','disconnect'):
+    QMetaObject.invokeMethod(root,'resetData')
+    replay(key)
+    counts=(root.property('done'),root.property('samples'))
+    assert counts=={'partial':(5,7),'fragmented':(6,8)}.get(key,(0,0)),(key,counts)
 QTest.qWait(50)
 assert not warnings, warnings
 print('QML tabs, status handling, compact layout and confirmation passed.')

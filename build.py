@@ -26,7 +26,7 @@ pkg.mkdir(exist_ok=True)
 def adapt():
     # Keep the native HMI state transitions. Repurpose the two unused debug slots.
     src=(view/'shell.cpp').read_text(encoding='utf-8')
-    src=src.replace('L"Homebrew"','L"Borealis"')
+    src=src.replace('L"Homebrew"','L"Pontus Diagnostics"')
     src=src[:src.index('  /* Only logged,')] + '''  else if (id == 4) beginRead();
   else if (id == 5) endRead();
 ''' + src[src.index('}\n\nstatic bool link_signal'):]
@@ -83,17 +83,19 @@ def compile_tile():
     assert imports and not missing, missing
     print('IHU 3.0 verified imports:',sum(map(len,imports.values()))+len(late))
     shutil.copyfile(exe,pkg/cfg['ViewProcess'])
+    assert {f.name for f in pkg.glob('*.exe')}=={cfg['ViewProcess']}, 'Build into a clean package directory'
 
 def publish_folder():
     def tool(*args):
         subprocess.check_call([sys.executable,str(vendor/'tools/repo-tool.py'),*map(str,args)])
     repo.mkdir(exist_ok=True)
     index=repo/'spappstore.json'
-    index.write_text(json.dumps(dict(format=1,name="Borealis Diagnostics",discoverable=False,apps=[])),encoding='utf-8')
+    index.write_text(json.dumps(dict(format=1,name="Pontus Diagnostics",discoverable=False,apps=[])),encoding='utf-8')
     tool('add',repo,pkg)
     tool('check',repo,'--offline')
     data=json.loads(index.read_text(encoding='utf-8'))
     assert data['discoverable'] is False and data['apps'][0]['ihu']==['3.0']
+    assert data['apps'][0]['name']==cfg['ApplicationName']=='Pontus Diagnostics'
     print('Homebrew repository:',repo)
 
 if __name__=='__main__':

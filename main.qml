@@ -99,7 +99,7 @@ Item {
             Image { source: "../icon.png"; width: 54; height: 54 }
             Column {
                 width: panel.width-(layoutState===3?355:275)
-                Text { color: ink; font.pixelSize: 26; font.bold: true; text: "Borealis" }
+                Text { color: ink; font.pixelSize: 26; font.bold: true; text: "Pontus Diagnostics" }
                 Text { color: dim; font.pixelSize: 17; text: "IHU 3.0    /    READ ONLY" }
             }
             Rectangle {
@@ -199,7 +199,7 @@ Item {
                 Column {
                     visible: tab===3; width: parent.width; spacing: 15
                     Text { height: 4; text: "" }
-                    Text { font.pixelSize: 24; color: ink; text: "Head unit    /    Borealis 0.1.2" }
+                    Text { font.pixelSize: 24; color: ink; text: "Head unit    /    Pontus Diagnostics 0.2.0" }
                     Text { font.pixelSize: 21; color: dim; text: "Uptime    "+(uptime<0?"Unknown":uptime+" min")+"       HDD3 free    "+(freeMB<0?"Unknown":freeMB+" MB") }
                     Text { width: parent.width; font.pixelSize: 20; color: dim; wrapMode: Text.Wrap
                         text: "DoIP   /   198.18.32.1   /   TCP 13400\nAccess from this head unit is unverified. A failed connection says nothing about the health of the car.\n\nNRC means a module refused a request. Unread means no valid result. No data leaves the car." }
